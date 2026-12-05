@@ -253,16 +253,16 @@ class AppLocalizationsTe extends AppLocalizations {
   String get saved => 'సేవ్ చేసినవి';
 
   @override
-  String get greetingMorning => 'శుభోదయం, సినీ అభిమాని';
+  String get greetingMorning => 'శుభోదయం';
 
   @override
-  String get greetingAfternoon => 'శుభ మధ్యాహ్నం, సినీ అభిమాని';
+  String get greetingAfternoon => 'శుభ మధ్యాహ్నం';
 
   @override
-  String get greetingEvening => 'శుభ సాయంత్రం, సినీ అభిమాని';
+  String get greetingEvening => 'శుభ సాయంత్రం';
 
   @override
-  String get greetingNight => 'శుభ రాత్రి, సినీ అభిమాని';
+  String get greetingNight => 'శుభ రాత్రి';
 
   @override
   String get live => 'లైవ్';

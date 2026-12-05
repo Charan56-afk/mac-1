@@ -59,3 +59,14 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
+/android/gradle/oracleJdk-26/
+
+# Local Firebase & temporary/scratch files
+.firebase/
+public_3d/
+cine_social_chat_code/
+~$*
+write_login.py
+upload.sh
+build_ios (1).bat

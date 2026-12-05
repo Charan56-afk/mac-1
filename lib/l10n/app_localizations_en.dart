@@ -251,16 +251,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saved => 'Saved';
 
   @override
-  String get greetingMorning => 'Good Morning, Cine Fan';
+  String get greetingMorning => 'Good Morning';
 
   @override
-  String get greetingAfternoon => 'Good Afternoon, Cine Fan';
+  String get greetingAfternoon => 'Good Afternoon';
 
   @override
-  String get greetingEvening => 'Good Evening, Cine Fan';
+  String get greetingEvening => 'Good Evening';
 
   @override
-  String get greetingNight => 'Good Night, Cine Fan';
+  String get greetingNight => 'Good Night';
 
   @override
   String get live => 'LIVE';

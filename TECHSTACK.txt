@@ -1,0 +1,74 @@
+TECH STACK - CineSocial (flutter_application_1)
+================================================
+
+FRAMEWORK & LANGUAGE
+  - Flutter (Material Design UI)
+  - Dart SDK ^3.9.2
+  - Multi-platform: Android, iOS, Web, Windows, Linux, macOS
+
+STATE MANAGEMENT
+  - setState (no external state management library detected)
+
+BACKEND & AUTHENTICATION
+  - Firebase Core (firebase_core: ^3.12.1)
+  - Firebase Auth (firebase_auth: ^5.5.1)
+  - OTP/phone auth via pinput: ^3.0.0
+
+NETWORKING & API
+  - http: ^1.2.0
+  - http_parser: ^4.0.0
+  - connectivity_plus: ^6.1.1
+
+VIDEO / YOUTUBE / MEDIA
+  - video_player: ^2.8.2
+  - youtube_player_flutter: ^9.0.1
+  - youtube_player_iframe: ^5.2.2
+  - youtube_explode_dart: ^3.0.5
+  - media_kit: ^1.1.0
+  - media_kit_video: ^1.2.0
+  - media_kit_libs_video: ^1.0.4
+  - media_kit_libs_ios_video: ^1.0.4
+  - audioplayers: ^6.5.1
+  - camera: ^0.12.0+1
+
+UI / UX
+  - cupertino_icons: ^1.0.8
+  - google_fonts: ^8.0.0
+  - cached_network_image: ^3.3.0
+  - fl_chart: ^1.1.1
+  - pinput: ^3.0.0
+  - pointer_interceptor: ^0.10.1+2
+  - visibility_detector: ^0.4.0+2
+  - flutter_native_splash: ^2.3.2
+
+NAVIGATION & DEEP LINKS
+  - url_launcher: ^6.2.5
+  - app_links: ^6.3.2
+
+STORAGE & LOCAL
+  - shared_preferences: ^2.5.4
+
+FILE / IMAGE PICKER
+  - image_picker: ^1.0.7
+  - file_picker: ^8.0.0
+
+SHARING
+  - share_plus: ^12.0.1
+
+WEB
+  - webview_flutter: ^4.7.0
+
+INTERNATIONALIZATION
+  - flutter_localizations (SDK)
+  - intl: ^0.20.2
+  - l10n.yaml configured
+
+CI/CD & DEPLOYMENT
+  - codemagic.yaml (Codemagic CI/CD)
+  - firebase.json (Firebase Hosting)
+  - upload.sh
+
+DEV TOOLS
+  - flutter_test (SDK)
+  - flutter_lints: ^6.0.0
+  - analysis_options.yaml configured

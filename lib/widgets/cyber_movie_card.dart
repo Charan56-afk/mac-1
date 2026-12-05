@@ -115,6 +115,10 @@ class _HoloBasePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.width.isInfinite || size.height.isInfinite || size.width <= 0 || size.height <= 0) {
+      return;
+    }
+
     final paint = Paint()
       ..color = color.withValues(alpha: 0.2)
       ..style = PaintingStyle.fill;

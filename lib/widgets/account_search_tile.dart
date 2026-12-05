@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import '../utils.dart';
+import 'package:flutter_application_1/core/utils.dart';
 
 /// A self-contained account search result tile with real-time follow/unfollow.
 class AccountSearchTile extends StatefulWidget {

@@ -1,0 +1,517 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ui';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:pinput/pinput.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_application_1/main.dart';
+import 'package:flutter_application_1/core/utils.dart';
+import 'package:flutter_application_1/features/auth/profile_setup_screen.dart';
+
+class _C {
+  final String name, tag, img;
+  final Color a;
+  const _C(this.name, this.tag, this.img, this.a);
+}
+
+const _R1 = [
+  _C('Allu Arjun',        'ICON STAR',    'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Allu_Arjun_at_Pushpa_2_Trailer_Launch_%28cropped%29.jpg/220px-Allu_Arjun_at_Pushpa_2_Trailer_Launch_%28cropped%29.jpg',    Color(0xFFFF6B35)),
+  _C('Mahesh Babu',       'SUPER STAR',   'https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Mahesh_Babu_in_2023.jpg/220px-Mahesh_Babu_in_2023.jpg',   Color(0xFFFFD700)),
+  _C('Ram Charan',        'MEGA POWER',   'https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Ram_Charan_at_RRR_audio_launch.jpg/220px-Ram_Charan_at_RRR_audio_launch.jpg',   Color(0xFFE74C3C)),
+  _C('Jr NTR',            'YOUNG TIGER',  'https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/NTR_Jr_at_RRR_Movie_Audio_Launch.jpg/220px-NTR_Jr_at_RRR_Movie_Audio_Launch.jpg',  Color(0xFF1ABC9C)),
+  _C('Pawan Kalyan',      'POWER STAR',   'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Pawan_Kalyan_at_Vakeel_Saab_audio_launch.jpg/220px-Pawan_Kalyan_at_Vakeel_Saab_audio_launch.jpg',   Color(0xFF9B59B6)),
+  _C('Chiranjeevi',       'MEGA STAR',    'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Chiranjeevi_at_Acharya_pre_release_event.jpg/220px-Chiranjeevi_at_Acharya_pre_release_event.jpg',    Color(0xFF2980B9)),
+  _C('Prabhas',           'REBEL STAR',   'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Prabhas_at_Radhe_Shyam_audio_launch.jpg/220px-Prabhas_at_Radhe_Shyam_audio_launch.jpg',   Color(0xFFE67E22)),
+  _C('Nani',              'NATURAL STAR', 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/66/Nani_at_Jersey_pre-release_event.jpg/220px-Nani_at_Jersey_pre-release_event.jpg', Color(0xFF16A085)),
+  _C('Vijay Deverakonda', 'ROWDY STAR',   'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Vijay_Deverakonda_at_World_Famous_Lover_Teaser_Launch.jpg/220px-Vijay_Deverakonda_at_World_Famous_Lover_Teaser_Launch.jpg', Color(0xFFE91E63)),
+  _C('Rana Daggubati',    'BHALLALADEVA', 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Rana_Daggubati_at_Haathi_Mere_Saathi_press_conference.jpg/220px-Rana_Daggubati_at_Haathi_Mere_Saathi_press_conference.jpg', Color(0xFF673AB7)),
+  _C('Venkatesh',         'VICTORY',      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Venkatesh_Daggubati_2019.jpg/220px-Venkatesh_Daggubati_2019.jpg', Color(0xFF00BCD4)),
+  _C('Adivi Sesh',        'MAJOR',        'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Adivi_Sesh_at_HIT_2_pre_release_event_%28cropped%29.jpg/220px-Adivi_Sesh_at_HIT_2_pre_release_event_%28cropped%29.jpg', Color(0xFF4CAF50)),
+];
+
+const _R2 = [
+  _C('Pushpa 2',    'SUKUMAR',      'https://upload.wikimedia.org/wikipedia/en/thumb/2/2b/Pushpa_2_The_Rule_poster.jpg/220px-Pushpa_2_The_Rule_poster.jpg',      Color(0xFFE74C3C)),
+  _C('RRR',         'RAJAMOULI',    'https://upload.wikimedia.org/wikipedia/en/thumb/d/d1/RRR_poster.jpg/220px-RRR_poster.jpg',    Color(0xFFFF6B35)),
+  _C('Salaar',      'P.NEEL',       'https://upload.wikimedia.org/wikipedia/en/thumb/7/7c/Salaar_film_poster.jpg/220px-Salaar_film_poster.jpg',       Color(0xFF8E44AD)),
+  _C('Baahubali 2', 'RAJAMOULI',    'https://upload.wikimedia.org/wikipedia/en/thumb/7/7a/Baahubali_2_-_The_Conclusion.jpg/220px-Baahubali_2_-_The_Conclusion.jpg',    Color(0xFFD4AC0D)),
+  _C('Devara',      'K.SIVA',       'https://upload.wikimedia.org/wikipedia/en/thumb/5/55/Devara_Part_1_poster.jpg/220px-Devara_Part_1_poster.jpg',       Color(0xFF1ABC9C)),
+  _C('Kalki 2898AD','NAG ASHWIN',   'https://upload.wikimedia.org/wikipedia/en/thumb/1/1e/Kalki_2898_AD_film_poster.jpg/220px-Kalki_2898_AD_film_poster.jpg',   Color(0xFF2980B9)),
+];
+
+const _R3 = [
+  _C('Samantha',      'TOLLYWOOD QUEEN',   'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Samantha_Ruth_Prabhu_in_2022_%28cropped%29.jpg/220px-Samantha_Ruth_Prabhu_in_2022_%28cropped%29.jpg', Color(0xFFE91E63)),
+  _C('Rashmika',      'NATIONAL CRUSH',    'https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Rashmika_Mandanna_at_Animal_trailer_launch_%28cropped%29.jpg/220px-Rashmika_Mandanna_at_Animal_trailer_launch_%28cropped%29.jpg', Color(0xFFFF6B35)),
+  _C('Pooja Hegde',   'RADHE SHYAM',       'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6c/Pooja_Hegde_in_2022_%28cropped%29.jpg/220px-Pooja_Hegde_in_2022_%28cropped%29.jpg', Color(0xFF9C27B0)),
+  _C('Anupama',       'UPPENA STAR',       'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Anupama_Parameswaran_at_Rowdy_Boys_pre_release_event_%28cropped%29.jpg/220px-Anupama_Parameswaran_at_Rowdy_Boys_pre_release_event_%28cropped%29.jpg', Color(0xFF00BCD4)),
+  _C('Sree Leela',    'GANGS OF GODAVARI', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Sreeleela_at_Bootcut_Balaraju_pre-release_event.jpg/220px-Sreeleela_at_Bootcut_Balaraju_pre-release_event.jpg', Color(0xFFFFD700)),
+  _C('Nayanthara',    'LADY SUPERSTAR',    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Nayanthara_at_Connect_pre-release_event_%28cropped%29.jpg/220px-Nayanthara_at_Connect_pre-release_event_%28cropped%29.jpg', Color(0xFF4CAF50)),
+  _C('Keerthy Suresh','MAHANATI',          'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Keerthy_Suresh_at_Good_Luck_Sakhi_pre-release_event_%28cropped%29.jpg/220px-Keerthy_Suresh_at_Good_Luck_Sakhi_pre-release_event_%28cropped%29.jpg', Color(0xFFE74C3C)),
+  _C('Tamannaah',     'BAHUBALI STAR',     'https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Tamannaah_at_Seetimaarr_pre-release_event_%28cropped%29.jpg/220px-Tamannaah_at_Seetimaarr_pre-release_event_%28cropped%29.jpg', Color(0xFF673AB7)),
+];
+
+enum _Tab { login, signup }
+enum _Step { details, otp, password }
+
+class LoginScreen extends StatefulWidget {
+  final String loginUrl;
+  const LoginScreen({super.key, this.loginUrl = ''});
+  @override
+  State<LoginScreen> createState() => _LS();
+}
+
+class _LS extends State<LoginScreen> {
+  _Tab _tab = _Tab.login;
+  _Step _step = _Step.details;
+
+  final _lEmail = TextEditingController();
+  final _lPass  = TextEditingController();
+  final _sName  = TextEditingController();
+  final _sEmail = TextEditingController();
+  final _sPhone = TextEditingController();
+  final _otp    = TextEditingController();
+  final _pass   = TextEditingController();
+  final _cpass  = TextEditingController();
+  final _lKey   = GlobalKey<FormState>();
+  final _sKey   = GlobalKey<FormState>();
+  final _sc1    = ScrollController();
+  final _sc2    = ScrollController();
+  final _sc3    = ScrollController();
+
+  bool _lv = false, _pv = false, _cpv = false;
+  bool _loading = false;
+  String _err = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll(_sc1, fwd: true,  secs: 80);
+    _scroll(_sc2, fwd: false, secs: 65);
+    _scroll(_sc3, fwd: true,  secs: 75);
+  }
+
+  void _scroll(ScrollController sc, {required bool fwd, required int secs}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      while (mounted) {
+        if (!sc.hasClients) { await Future.delayed(const Duration(milliseconds: 200)); continue; }
+        final mx = sc.position.maxScrollExtent;
+        if (mx <= 0) { await Future.delayed(const Duration(milliseconds: 300)); continue; }
+        if (fwd) {
+          await sc.animateTo(mx, duration: Duration(seconds: secs), curve: Curves.linear);
+          if (sc.hasClients) sc.jumpTo(0);
+        } else {
+          await sc.animateTo(0, duration: Duration(seconds: secs), curve: Curves.linear);
+          if (sc.hasClients) sc.jumpTo(mx);
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _lEmail.dispose(); _lPass.dispose(); _sName.dispose(); _sEmail.dispose();
+    _sPhone.dispose(); _otp.dispose(); _pass.dispose(); _cpass.dispose();
+    _sc1.dispose(); _sc2.dispose(); _sc3.dispose();
+    super.dispose();
+  }
+
+  // Auth
+  Future<void> _login() async {
+    if (!_lKey.currentState!.validate()) return;
+    setState(() { _loading = true; _err = ''; });
+    try {
+      final r = await http.post(Uri.parse('$baseUrl/api/auth/login'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': _lEmail.text.trim().toLowerCase(), 'password': _lPass.text}),
+      ).timeout(const Duration(seconds: 20));
+      if (r.statusCode == 200) {
+        final d = jsonDecode(r.body);
+        await _nav(name: d['name'] ?? '', email: _lEmail.text.trim().toLowerCase(),
+          userId: d['userId'] ?? '', pc: d['profileComplete'] ?? true, av: d['avatar'] ?? '');
+      } else {
+        setState(() => _err = (jsonDecode(r.body)['error'] ?? 'Invalid email or password') as String);
+      }
+    } catch (_) { setState(() => _err = 'Network error. Try again.'); }
+    finally { setState(() => _loading = false); }
+  }
+
+  Future<void> _sendOtp() async {
+    if (!_sKey.currentState!.validate()) return;
+    setState(() { _loading = true; _err = ''; });
+    try {
+      final r = await http.post(Uri.parse('$baseUrl/api/auth/send-otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'name': _sName.text.trim(), 'email': _sEmail.text.trim().toLowerCase()}),
+      ).timeout(const Duration(seconds: 20));
+      if (r.statusCode == 200) { setState(() => _step = _Step.otp); }
+      else { setState(() => _err = (jsonDecode(r.body)['error'] ?? 'Failed to send OTP') as String); }
+    } catch (_) { setState(() => _err = 'Network error. Try again.'); }
+    finally { setState(() => _loading = false); }
+  }
+
+  Future<void> _verifyOtp() async {
+    if (_otp.text.length < 6) { setState(() => _err = 'Enter the 6-digit OTP'); return; }
+    setState(() { _loading = true; _err = ''; });
+    try {
+      final r = await http.post(Uri.parse('$baseUrl/api/auth/verify-otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': _sEmail.text.trim().toLowerCase(), 'otp': _otp.text.trim()}),
+      ).timeout(const Duration(seconds: 20));
+      if (r.statusCode == 200) { setState(() => _step = _Step.password); }
+      else { setState(() => _err = (jsonDecode(r.body)['error'] ?? 'Invalid OTP') as String); }
+    } catch (_) { setState(() => _err = 'Verification failed.'); }
+    finally { setState(() => _loading = false); }
+  }
+
+  Future<void> _setPass() async {
+    if (_pass.text.length < 6) { setState(() => _err = 'Min 6 characters'); return; }
+    if (_pass.text != _cpass.text) { setState(() => _err = 'Passwords do not match'); return; }
+    setState(() { _loading = true; _err = ''; });
+    try {
+      final r = await http.post(Uri.parse('$baseUrl/api/auth/set-password'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'name': _sName.text.trim(), 'email': _sEmail.text.trim().toLowerCase(),
+          'phone': _sPhone.text.trim(), 'password': _pass.text, 'otp': _otp.text.trim()}),
+      ).timeout(const Duration(seconds: 20));
+      if (r.statusCode == 200 || r.statusCode == 201) {
+        final d = jsonDecode(r.body);
+        await _nav(name: _sName.text.trim(), email: _sEmail.text.trim().toLowerCase(),
+          userId: d['userId'] ?? '', pc: false, av: '');
+      } else { setState(() => _err = (jsonDecode(r.body)['error'] ?? 'Registration failed') as String); }
+    } catch (_) { setState(() => _err = 'Network error. Try again.'); }
+    finally { setState(() => _loading = false); }
+  }
+
+  Future<void> _google() async {
+    setState(() { _loading = true; _err = ''; });
+    try {
+      final r = await FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider());
+      final u = r.user!;
+      await _nav(name: u.displayName ?? '', email: u.email ?? '', userId: '', pc: false, av: u.photoURL ?? '');
+    } catch (_) { setState(() { _loading = false; _err = 'Google sign-in failed.'; }); }
+  }
+
+  Future<void> _nav({required String name, required String email,
+      required String userId, required bool pc, required String av}) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('isLoggedIn', true);
+    await p.setString('userName', name.isNotEmpty ? name : 'CineSocial Fan');
+    await p.setString('userEmail', email);
+    final h = userId.isNotEmpty ? userId : 'user_${email.split('@')[0]}';
+    await p.setString('userHandle', h);
+    await p.setString('profile_handle', h);
+    await p.setString('profile_name', name);
+    await p.setString('profile_avatar', av);
+    if (!mounted) return;
+    Navigator.pushReplacement(context, PageRouteBuilder(
+      pageBuilder: (_, __, ___) => pc ? const MainScreen()
+          : ProfileSetupScreen(userId: h, initialName: name, initialEmail: email, initialAvatar: av),
+      transitionsBuilder: (_, a, __, c) => FadeTransition(opacity: a, child: c),
+      transitionDuration: const Duration(milliseconds: 400)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sz = MediaQuery.of(context).size;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF060610),
+        body: Stack(fit: StackFit.expand, children: [
+          // BACKGROUND: 3 rows filling entire screen height
+          Column(children: [
+            Expanded(child: _photoRow([..._R1, ..._R1, ..._R1], _sc1)),
+            Expanded(child: _photoRow([..._R2.reversed, ..._R3, ..._R2.reversed], _sc2)),
+            Expanded(child: _photoRow([..._R3, ..._R1, ..._R2], _sc3)),
+          ]),
+          // Lighter dark overlay so photos show through clearly
+          Container(decoration: BoxDecoration(gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Colors.black.withValues(alpha: 0.40), Colors.black.withValues(alpha: 0.28), Colors.black.withValues(alpha: 0.42)]))),
+          // Content
+          SafeArea(child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: sz.height - MediaQuery.of(context).padding.top - MediaQuery.of(context).padding.bottom),
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const SizedBox(height: 16),
+                  _title(),
+                  const SizedBox(height: 18),
+                  _glassCard(),
+                  const SizedBox(height: 14),
+                  Text(
+                    '\u201cCinema is the mirror of the soul \u2014 and Tollywood paints it in gold.\u201d',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFF4ECDC4), fontStyle: FontStyle.italic, height: 1.6)),
+                  const SizedBox(height: 18),
+                ]))))),
+        ]),
+      ),
+    );
+  }
+
+  Widget _photoRow(List<_C> items, ScrollController sc) => ListView.builder(
+    controller: sc, scrollDirection: Axis.horizontal, physics: const NeverScrollableScrollPhysics(),
+    itemCount: items.length,
+    itemBuilder: (_, i) => Container(
+      width: 110, margin: const EdgeInsets.all(3),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10), width: 0.6)),
+      child: ClipRRect(borderRadius: BorderRadius.circular(8),
+        child: Stack(fit: StackFit.expand, children: [
+          Image.network(items[i].img, fit: BoxFit.cover,
+            loadingBuilder: (_, w, p) => p == null ? w : _ph(items[i]),
+            errorBuilder: (_, __, ___) => _ph(items[i])),
+          Positioned(left: 0, right: 0, bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(6, 22, 6, 6),
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter,
+                colors: [Colors.black.withValues(alpha: 0.92), Colors.transparent])),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(items[i].name, style: GoogleFonts.outfit(fontSize: 10, color: Colors.white, fontWeight: FontWeight.w700),
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 3),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(color: items[i].a.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(3),
+                    border: Border.all(color: items[i].a.withValues(alpha: 0.6), width: 0.7)),
+                  child: Text(items[i].tag, style: GoogleFonts.outfit(fontSize: 7, color: items[i].a,
+                    fontWeight: FontWeight.bold, letterSpacing: 0.4), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ]))),
+        ]))));
+
+  Widget _ph(_C c) => Container(decoration: BoxDecoration(gradient: LinearGradient(
+    begin: Alignment.topLeft, end: Alignment.bottomRight,
+    colors: [c.a.withValues(alpha: 0.35), const Color(0xFF060610)])),
+    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(Icons.movie_outlined, color: c.a.withValues(alpha: 0.7), size: 26),
+      const SizedBox(height: 4),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Text(c.name, style: GoogleFonts.outfit(fontSize: 9, color: Colors.white60),
+          textAlign: TextAlign.center, maxLines: 2))]));
+
+  Widget _title() => Column(children: [
+    ShaderMask(shaderCallback: (b) => const LinearGradient(colors: [Color(0xFFFF5722), Color(0xFFFFAB00)]).createShader(b),
+      child: Text('CINESOCIAL', style: GoogleFonts.bebasNeue(fontSize: 42, letterSpacing: 7, color: Colors.white))),
+    const SizedBox(height: 4),
+    Text('Where Tollywood fans unite, celebrate & connect.',
+      style: GoogleFonts.dmSans(fontSize: 12, color: Colors.white60), textAlign: TextAlign.center),
+    const SizedBox(height: 10),
+    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      _st('2M+', 'FANS'), _vl(), _st('500+', 'FILMS'), _vl(), _st('50+', 'HEROES')]),
+  ]);
+  Widget _st(String n, String l) => Column(children: [
+    Text(n, style: GoogleFonts.bebasNeue(fontSize: 20, color: Colors.white, letterSpacing: 1.5)),
+    Text(l, style: GoogleFonts.outfit(fontSize: 9, color: Colors.white.withValues(alpha: 0.45), letterSpacing: 1.5))]);
+  Widget _vl() => Container(height: 24, width: 1, margin: const EdgeInsets.symmetric(horizontal: 14), color: Colors.white.withValues(alpha: 0.20));
+
+  // More transparent glass card
+  Widget _glassCard() => ClipRRect(borderRadius: BorderRadius.circular(22),
+    child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+      child: Container(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Colors.white.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0.02)]),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.15), width: 1.0),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 20, offset: const Offset(0, 8))]),
+        padding: const EdgeInsets.all(22),
+        child: Column(children: [
+          Row(children: [
+            Container(width: 36, height: 36,
+              decoration: BoxDecoration(shape: BoxShape.circle,
+                color: const Color(0xFFFF5722).withValues(alpha: 0.2),
+                border: Border.all(color: const Color(0xFFFF5722).withValues(alpha: 0.7)),
+                boxShadow: [BoxShadow(color: const Color(0xFFFF5722).withValues(alpha: 0.4), blurRadius: 10)]),
+              child: const Icon(Icons.movie_filter_rounded, color: Color(0xFFFF5722), size: 18)),
+            const SizedBox(width: 10),
+            Text('CINESOCIAL', style: GoogleFonts.bebasNeue(fontSize: 20, letterSpacing: 3, color: Colors.white)),
+          ]),
+          const SizedBox(height: 16),
+          Container(height: 40,
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.30), borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12))),
+            child: Row(children: [_tb('LOGIN', _Tab.login), _tb('SIGN UP', _Tab.signup)])),
+          const SizedBox(height: 20),
+          AnimatedSwitcher(duration: const Duration(milliseconds: 280),
+            child: _tab == _Tab.login ? _lf() : _sf()),
+          if (_err.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.red.withValues(alpha: 0.4))),
+              child: Row(children: [
+                const Icon(Icons.error_outline, color: Colors.redAccent, size: 15),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_err, style: GoogleFonts.dmSans(fontSize: 12, color: Colors.redAccent)))]))],
+          if (_loading) ...[const SizedBox(height: 14),
+            const Center(child: SizedBox(width: 22, height: 22,
+              child: CircularProgressIndicator(color: Color(0xFFFF5722), strokeWidth: 2.5)))]])));
+
+  Widget _tb(String l, _Tab t) => Expanded(child: GestureDetector(
+    onTap: () => setState(() { _tab = t; _err = ''; _step = _Step.details; }),
+    child: AnimatedContainer(duration: const Duration(milliseconds: 250), margin: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: _tab == t ? const Color(0xFFFF5722) : Colors.transparent, borderRadius: BorderRadius.circular(27),
+        boxShadow: _tab == t ? [BoxShadow(color: const Color(0xFFFF5722).withValues(alpha: 0.4), blurRadius: 10)] : []),
+      child: Center(child: Text(l, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold,
+        letterSpacing: 1.5, color: _tab == t ? Colors.white : Colors.white.withValues(alpha: 0.50)))))));
+
+  Widget _lf() => Form(key: _lKey, child: Column(key: const ValueKey('lf'),
+    crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _fi(_lEmail, 'EMAIL ADDRESS', 'ganesh@cinesocial.com', Icons.mail_outline_rounded,
+      type: TextInputType.emailAddress,
+      val: (v) { if (v == null || v.isEmpty) return 'Enter email'; if (!v.contains('@')) return 'Invalid email'; return null; }),
+    const SizedBox(height: 12),
+    _pfi(_lPass, 'PASSWORD', 'Enter your password', _lv, () => setState(() => _lv = !_lv)),
+    const SizedBox(height: 4),
+    Align(alignment: Alignment.centerRight,
+      child: TextButton(onPressed: () {}, style: TextButton.styleFrom(padding: EdgeInsets.zero),
+        child: Text('Forgot Password?', style: GoogleFonts.dmSans(fontSize: 12, color: const Color(0xFFFF5722))))),
+    const SizedBox(height: 12),
+    _btn('LOGIN', _loading ? null : _login),
+    const SizedBox(height: 16), _or(), const SizedBox(height: 14), _gb(),
+  ]));
+
+  Widget _sf() {
+    switch (_step) {
+      case _Step.details:
+        return Form(key: _sKey, child: Column(key: const ValueKey('sd'),
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _badge('Step 1 of 3  Your Details'), const SizedBox(height: 14),
+          _fi(_sName, 'FULL NAME', 'P. Ganesh Charan', Icons.person_outline_rounded),
+          const SizedBox(height: 12),
+          _fi(_sEmail, 'EMAIL ADDRESS', 'ganesh@cinesocial.com', Icons.mail_outline_rounded,
+            type: TextInputType.emailAddress,
+            val: (v) { if (v == null || v.isEmpty) return 'Enter email'; if (!v.contains('@')) return 'Invalid email'; return null; }),
+          const SizedBox(height: 12), _phoneW(), const SizedBox(height: 20),
+          _btn('SEND EMAIL OTP', _loading ? null : _sendOtp),
+          const SizedBox(height: 16), _or(), const SizedBox(height: 14), _gb(),
+        ]));
+      case _Step.otp:
+        return Column(key: const ValueKey('so'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _badge('Step 2 of 3  Verify OTP'), const SizedBox(height: 14),
+          ClipRRect(borderRadius: BorderRadius.circular(10),
+            child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+              child: Container(padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFF4ECDC4).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF4ECDC4).withValues(alpha: 0.4))),
+                child: Row(children: [
+                  const Icon(Icons.mark_email_read_outlined, color: Color(0xFF4ECDC4), size: 16),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('OTP sent to ${_sEmail.text}',
+                    style: GoogleFonts.dmSans(fontSize: 12, color: const Color(0xFF4ECDC4))))])))),
+          const SizedBox(height: 20),
+          Builder(builder: (_) {
+            final base = PinTheme(width: 44, height: 50,
+              textStyle: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.25))));
+            return Center(child: Pinput(controller: _otp, length: 6, defaultPinTheme: base,
+              focusedPinTheme: base.copyWith(decoration: base.decoration!.copyWith(
+                color: const Color(0xFFFF5722).withValues(alpha: 0.15),
+                border: Border.all(color: const Color(0xFFFF5722), width: 1.8))),
+              submittedPinTheme: base.copyWith(decoration: base.decoration!.copyWith(
+                color: Colors.green.withValues(alpha: 0.15),
+                border: Border.all(color: Colors.green.withValues(alpha: 0.7)))),
+              onCompleted: (_) => _verifyOtp()));
+          }),
+          const SizedBox(height: 20),
+          _btn('VERIFY OTP', _loading ? null : _verifyOtp),
+          const SizedBox(height: 10),
+          Center(child: GestureDetector(
+            onTap: () => setState(() { _step = _Step.details; _otp.clear(); _err = ''; }),
+            child: Text('Back / Resend OTP', style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFFFF5722),
+              decoration: TextDecoration.underline, decorationColor: const Color(0xFFFF5722))))),
+        ]);
+      case _Step.password:
+        return Column(key: const ValueKey('sp'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _badge('Step 3 of 3  Set Password'), const SizedBox(height: 6),
+          Text('Create a password to log in next time without OTP.',
+            style: GoogleFonts.dmSans(fontSize: 12, color: Colors.white54)),
+          const SizedBox(height: 16),
+          _pfi(_pass,  'CREATE PASSWORD',  'Min 6 characters', _pv,  () => setState(() => _pv  = !_pv)),
+          const SizedBox(height: 12),
+          _pfi(_cpass, 'CONFIRM PASSWORD', 'Re-enter password', _cpv, () => setState(() => _cpv = !_cpv)),
+          const SizedBox(height: 22),
+          _btn('CREATE ACCOUNT', _loading ? null : _setPass),
+        ]);
+    }
+  }
+
+  Widget _badge(String t) => Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(color: const Color(0xFFFF5722).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFFF5722).withValues(alpha: 0.4))),
+    child: Text(t, style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFFFF5722), fontWeight: FontWeight.w600),
+      textAlign: TextAlign.center));
+
+  InputDecoration _d(String h, IconData i) => InputDecoration(
+    hintText: h, hintStyle: GoogleFonts.dmSans(fontSize: 13, color: Colors.white24),
+    prefixIcon: Icon(i, color: Colors.white38, size: 18), filled: true, fillColor: Colors.white.withValues(alpha: 0.08),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFFF5722), width: 1.5)),
+    errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.red)),
+    errorStyle: GoogleFonts.dmSans(color: Colors.redAccent, fontSize: 11));
+
+  Widget _fi(TextEditingController c, String l, String h, IconData i,
+      {TextInputType type = TextInputType.text, String? Function(String?)? val}) =>
+    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(l, style: GoogleFonts.outfit(fontSize: 10, color: Colors.white54, fontWeight: FontWeight.w700, letterSpacing: 1.3)),
+      const SizedBox(height: 6),
+      TextFormField(controller: c, keyboardType: type,
+        validator: val ?? (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+        style: GoogleFonts.dmSans(fontSize: 14, color: Colors.white), decoration: _d(h, i))]);
+
+  Widget _pfi(TextEditingController c, String l, String h, bool vis, VoidCallback tog) =>
+    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(l, style: GoogleFonts.outfit(fontSize: 10, color: Colors.white54, fontWeight: FontWeight.w700, letterSpacing: 1.3)),
+      const SizedBox(height: 6),
+      TextFormField(controller: c, obscureText: !vis,
+        validator: (v) => (v == null || v.length < 6) ? 'Min 6 characters' : null,
+        style: GoogleFonts.dmSans(fontSize: 14, color: Colors.white),
+        decoration: _d(h, Icons.lock_outline_rounded).copyWith(
+          suffixIcon: GestureDetector(onTap: tog,
+            child: Icon(vis ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white38, size: 20))))]);
+
+  Widget _phoneW() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text('MOBILE PHONE NUMBER', style: GoogleFonts.outfit(fontSize: 10, color: Colors.white54, fontWeight: FontWeight.w700, letterSpacing: 1.3)),
+    const SizedBox(height: 6),
+    Row(children: [
+      Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.2))),
+        child: Row(children: [Text('\u{1F1EE}\u{1F1F3} +91', style: GoogleFonts.dmSans(fontSize: 13, color: Colors.white)),
+          const SizedBox(width: 4), const Icon(Icons.keyboard_arrow_down, color: Colors.white54, size: 14)])),
+      const SizedBox(width: 8),
+      Expanded(child: TextFormField(controller: _sPhone, keyboardType: TextInputType.phone,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        style: GoogleFonts.dmSans(fontSize: 14, color: Colors.white), decoration: _d('98765 43210', Icons.phone_outlined)))])]);
+
+  Widget _or() => Row(children: [
+    Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.18))),
+    Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Text('OR', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.white.withValues(alpha: 0.35)))),
+    Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.18)))]);
+
+  Widget _btn(String l, VoidCallback? onTap) => GestureDetector(onTap: onTap,
+    child: AnimatedOpacity(opacity: onTap == null ? 0.5 : 1.0, duration: const Duration(milliseconds: 200),
+      child: Container(height: 52,
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFF4500), Color(0xFFFF9800)]),
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [BoxShadow(color: const Color(0xFFFF5722).withValues(alpha: 0.55), blurRadius: 16, offset: const Offset(0, 5))]),
+        child: Center(child: Text(l, style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 2, color: Colors.white))))));
+
+  Widget _gb() => GestureDetector(onTap: _loading ? null : _google,
+    child: Container(height: 48,
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(30),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.20), blurRadius: 10)]),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Image.network('https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
+          width: 20, height: 20, errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, size: 22, color: Color(0xFF4285F4))),
+        const SizedBox(width: 10),
+        Text('Sign in with Google', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w600, color: const Color(0xFF333333)))])));
+}

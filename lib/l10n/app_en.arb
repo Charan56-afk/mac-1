@@ -241,16 +241,16 @@
   "saved": "Saved",
   "@saved": { "description": "Profile stat label" },
 
-  "greetingMorning": "Good Morning, Cine Fan",
+  "greetingMorning": "Good Morning",
   "@greetingMorning": { "description": "Morning greeting in hero section" },
 
-  "greetingAfternoon": "Good Afternoon, Cine Fan",
+  "greetingAfternoon": "Good Afternoon",
   "@greetingAfternoon": { "description": "Afternoon greeting in hero section" },
 
-  "greetingEvening": "Good Evening, Cine Fan",
+  "greetingEvening": "Good Evening",
   "@greetingEvening": { "description": "Evening greeting in hero section" },
 
-  "greetingNight": "Good Night, Cine Fan",
+  "greetingNight": "Good Night",
   "@greetingNight": { "description": "Night greeting in hero section" },
 
   "live": "LIVE",

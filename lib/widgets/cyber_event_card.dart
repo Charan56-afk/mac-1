@@ -157,6 +157,8 @@ class _TicketTopClipper extends CustomClipper<Path> {
 class _DashedLinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.width.isInfinite || size.width <= 0) return;
+
     final Paint paint = Paint()
       ..color = Colors.white24
       ..strokeWidth = 1

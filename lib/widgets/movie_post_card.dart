@@ -1,12 +1,18 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../utils.dart';
-import '../movie_details_screen.dart';
-import 'package:flutter_application_1/constants.dart';
-
+import 'package:flutter_application_1/features/movies/movie_details_screen.dart';
+import 'package:flutter_application_1/core/constants.dart';
+import 'package:flutter_application_1/core/theme_provider.dart';
+import 'package:flutter_application_1/services/http_cache_service.dart';
+import 'package:flutter_application_1/widgets/cine_share_sheet.dart';
+import 'package:flutter_application_1/widgets/cine_custom_share_icon.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_application_1/core/utils.dart';
+import 'package:flutter_application_1/features/profile/profile_screen.dart';
 
 // --- SMART CARD WIDGET ---
 class MoviePostCard extends StatefulWidget {
@@ -28,6 +34,7 @@ class _MoviePostCardState extends State<MoviePostCard> {
   late int likeCount;
   late double currentRating;
   late List comments;
+  bool isBookmarked = false;
   DateTime _lastLikeCall = DateTime(2000);
 
   @override
@@ -38,6 +45,21 @@ class _MoviePostCardState extends State<MoviePostCard> {
     likeCount = widget.post['likes'] ?? 0;
     currentRating = (widget.post['rating'] ?? 0).toDouble();
     comments = widget.post['commentsList'] ?? [];
+    final bookmarkedBy = widget.post['bookmarkedBy'] as List? ?? [];
+    isBookmarked = bookmarkedBy.contains(widget.currentUserId);
+    _loadBookmarkedState();
+  }
+
+  Future<void> _loadBookmarkedState() async {
+    final postId = widget.post['_id']?.toString();
+    if (postId == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final bookmarks = prefs.getStringList('local_bookmarked_reviews') ?? [];
+      if (bookmarks.contains(postId) && mounted) {
+        setState(() => isBookmarked = true);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -86,18 +108,85 @@ class _MoviePostCardState extends State<MoviePostCard> {
     });
 
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final likedReviews = prefs.getStringList('local_liked_reviews') ?? [];
+      final idStr = widget.post['_id'].toString();
+      if (isLiked) {
+        if (!likedReviews.contains(idStr)) likedReviews.add(idStr);
+      } else {
+        likedReviews.remove(idStr);
+      }
+      await prefs.setStringList('local_liked_reviews', likedReviews);
+      UserActivityNotifier.instance.notifyChanged();
+    } catch (_) {}
+
+    try {
       final res = await http.put(
         Uri.parse('${AppConstants.reviews}/${widget.post['_id']}/like'),
         headers: {"Content-Type": "application/json"},
-        body: json.encode({"userId": widget.currentUserId}) ).timeout(const Duration(seconds: 8));
+        body: json.encode({"userId": widget.currentUserId}),
+      ).timeout(const Duration(seconds: 8));
 
-      if (res.statusCode != 200) {
+      if (res.statusCode == 200) {
+        // Sync server response back to local state
+        final data = json.decode(res.body);
+        // Bust the Flutter-side HttpCacheService entry so detail screen sees fresh data
+        final reviewUrl = '${AppConstants.reviews}/${widget.post['_id']}';
+        await HttpCacheService.get(Uri.parse(reviewUrl), forceRefresh: true);
+        if (mounted) {
+          setState(() {
+            likeCount = (data['likes'] ?? likeCount) is int
+                ? data['likes'] ?? likeCount
+                : int.tryParse(data['likes'].toString()) ?? likeCount;
+            final freshLikedBy = List<dynamic>.from(data['likedBy'] ?? []);
+            isLiked = freshLikedBy.contains(widget.currentUserId);
+            widget.post['likes'] = likeCount;
+            widget.post['likedBy'] = freshLikedBy;
+          });
+        }
+      } else {
         _rollbackLike(prevLiked, prevCount);
       }
     } catch (e) {
       debugPrint("Like failed: $e");
       _rollbackLike(prevLiked, prevCount);
     }
+  }
+
+  Future<void> _toggleBookmark() async {
+    final postId = widget.post['_id']?.toString();
+    if (postId == null) return;
+
+    setState(() {
+      isBookmarked = !isBookmarked;
+      final bookmarkedBy = (widget.post['bookmarkedBy'] as List?)?.cast<String>() ?? [];
+      if (isBookmarked) {
+        if (!bookmarkedBy.contains(widget.currentUserId)) bookmarkedBy.add(widget.currentUserId);
+      } else {
+        bookmarkedBy.remove(widget.currentUserId);
+      }
+      widget.post['bookmarkedBy'] = bookmarkedBy;
+    });
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final bookmarks = prefs.getStringList('local_bookmarked_reviews') ?? [];
+      if (isBookmarked) {
+        if (!bookmarks.contains(postId)) bookmarks.add(postId);
+      } else {
+        bookmarks.remove(postId);
+      }
+      await prefs.setStringList('local_bookmarked_reviews', bookmarks);
+      UserActivityNotifier.instance.notifyChanged();
+    } catch (_) {}
+
+    try {
+      await http.put(
+        Uri.parse('${AppConstants.reviews}/$postId/bookmark'),
+        headers: {"Content-Type": "application/json"},
+        body: json.encode({"userId": widget.currentUserId}),
+      ).timeout(const Duration(seconds: 4));
+    } catch (_) {}
   }
 
   void _rollbackLike(bool prevLiked, int prevCount) {
@@ -117,52 +206,15 @@ class _MoviePostCardState extends State<MoviePostCard> {
   }
 
   void _showShareSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) {
-        return Container(
-          height: 400,
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A1A2E).withValues(alpha: 0.98),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)) ),
-          child: Column(
-            children: [
-              const SizedBox(height: 20),
-              Text(
-                "SEND TO...",
-                style: GoogleFonts.outfit(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold ) ),
-              const SizedBox(height: 20),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: globalFriendsList.length,
-                  itemBuilder: (context, index) {
-                    final friend = globalFriendsList[index];
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundImage: NetworkImage(friend['avatar']!) ),
-                      title: Text(
-                        friend['name']!,
-                        style: const TextStyle(color: Colors.white) ),
-                      trailing: const Icon(
-                        Icons.send,
-                        color: Color(0xFF00F0FF) ),
-                      onTap: () {
-                        // Capture the messenger before popping the context
-                        final messenger = ScaffoldMessenger.of(context);
-                        Navigator.pop(context);
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              "Sent '${widget.post['movieTitle']}' to ${friend['name']}!" ) ) );
-                      } );
-                  } ) ),
-            ] ) );
-      } );
+    CineShareSheet.show(
+      context,
+      sharedItem: {
+        'itemType': 'cinefeed',
+        'itemId': widget.post['_id'] ?? 'post_1',
+        'title': '${widget.post['movieTitle'] ?? "Movie Review"} - ${widget.post['comment'] ?? ""}',
+        'image': widget.post['posterUrl'],
+      },
+    );
   }
 
   void _showCommentDialog() {
@@ -171,77 +223,105 @@ class _MoviePostCardState extends State<MoviePostCard> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A1A2E),
+          backgroundColor: CineColors.bgDepth,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: CineColors.accentNebula.withValues(alpha: 0.3), width: 1),
+          ),
           title: Text(
             "Add Comment",
-            style: GoogleFonts.outfit(color: Colors.white) ),
+            style: GoogleFonts.outfit(
+              color: Colors.white, fontWeight: FontWeight.w800,
+            ),
+          ),
           content: TextField(
             controller: commentController,
             style: const TextStyle(color: Colors.white),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: "Type your thoughts...",
-              hintStyle: TextStyle(color: Colors.white54),
+              hintStyle: TextStyle(color: CineColors.textDim),
               enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF00F0FF)) ) ) ),
+                borderSide: BorderSide(color: CineColors.accentNebula.withValues(alpha: 0.5)),
+              ),
+              focusedBorder: const UnderlineInputBorder(
+                borderSide: BorderSide(color: CineColors.accentNebula, width: 2),
+              ),
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel", style: TextStyle(color: Colors.grey)) ),
-            ElevatedButton(
-              onPressed: () async {
-                if (commentController.text.isNotEmpty) {
-                  final text = commentController.text;
-                  final optimisticComment = {
-                    "user": widget.currentUserId,
-                    "text": text,
-                  };
-                  if (mounted) {
-                    setState(() {
-                      comments.add(optimisticComment);
-                      widget.post['commentsList'] = comments;
-                    });
-                  }
-                  if (context.mounted) {
-                    Navigator.pop(context);
-                  }
+              child: Text("Cancel", style: GoogleFonts.outfit(color: CineColors.textMuted)),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [CineColors.accentNebula, CineColors.accentIce]),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: ElevatedButton(
+                onPressed: () async {
+                  if (commentController.text.isNotEmpty) {
+                    final text = commentController.text;
+                    final optimisticComment = {
+                      "user": widget.currentUserId,
+                      "text": text,
+                    };
+                    if (mounted) {
+                      setState(() {
+                        comments.add(optimisticComment);
+                        widget.post['commentsList'] = comments;
+                      });
+                    }
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                    }
 
-                  try {
-                    final url = Uri.parse(
-                      '${AppConstants.reviews}/${widget.post['_id']}/comment' );
-                    final res = await http.post(
-                      url,
-                      headers: {"Content-Type": "application/json"},
-                      body: json.encode({
-                        "user": widget.currentUserId,
-                        "text": text,
-                      }) ).timeout(const Duration(seconds: 8));
+                    try {
+                      final url = Uri.parse(
+                        '${AppConstants.reviews}/${widget.post['_id']}/comment'
+                      );
+                      final res = await http.post(
+                        url,
+                        headers: {"Content-Type": "application/json"},
+                        body: json.encode({
+                          "user": widget.currentUserId,
+                          "text": text,
+                        }),
+                      ).timeout(const Duration(seconds: 8));
 
-                    if (res.statusCode == 200) {
-                      final data = json.decode(res.body);
-                      if (mounted) {
-                        setState(() {
-                          comments = List.from(data['commentsList'] ?? comments);
-                          widget.post['commentsList'] = comments;
-                        });
+                      if (res.statusCode == 200) {
+                        final data = json.decode(res.body);
+                        if (mounted) {
+                          setState(() {
+                            comments = List.from(data['commentsList'] ?? comments);
+                            widget.post['commentsList'] = comments;
+                          });
+                        }
+                        UserActivityNotifier.instance.notifyChanged();
+                      } else {
+                        _rollbackComment(optimisticComment);
                       }
-                    } else {
+                    } catch (e) {
+                      debugPrint("Comment failed: $e");
                       _rollbackComment(optimisticComment);
                     }
-                  } catch (e) {
-                    debugPrint("Comment failed: $e");
-                    _rollbackComment(optimisticComment);
                   }
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00F0FF) ),
-              child: const Text(
-                "Post",
-                style: TextStyle(
-                  color: Colors.black,
-                  fontWeight: FontWeight.bold ) ) ),
-          ] );
-      } );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                ),
+                child: Text(
+                  "Post",
+                  style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void _rollbackComment(Map optimisticComment) {
@@ -259,8 +339,6 @@ class _MoviePostCardState extends State<MoviePostCard> {
     final comment = widget.post['comment'] ?? "No description";
     final posterUrl = widget.post['posterUrl'] ?? "";
 
-    final primaryColor = Theme.of(context).colorScheme.primary;
-
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -268,7 +346,11 @@ class _MoviePostCardState extends State<MoviePostCard> {
           MaterialPageRoute(
             builder: (context) => MovieDetailsScreen(
               movie: widget.post,
-              heroTag: widget.post['_id'] ) ) ).then((_) {
+              heroTag: widget.post['_id'],
+              showBookingButton: false,
+            ),
+          ),
+        ).then((_) {
           if (mounted) {
             setState(() {
               List likedBy = widget.post['likedBy'] ?? [];
@@ -281,120 +363,222 @@ class _MoviePostCardState extends State<MoviePostCard> {
         });
       },
       child: Container(
-        height: 460,
-        margin: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
+        height: 470,
+        margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
         child: Stack(
           alignment: Alignment.topCenter,
           clipBehavior: Clip.none,
           children: [
-            // 1. Back Glow / Base Panel
+            // 1. Base Panel — obsidian glass
+            // 1. Base Panel — obsidian glass with frosted backdrop
             Positioned(
               top: 60,
-              left: 0,
-              right: 0,
-              bottom: 0,
+              left: 0, right: 0, bottom: 0,
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF101216),
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: const Color(0xFF00F0FF).withValues(alpha: 0.25),
+                    width: 1.2,
+                  ),
                   boxShadow: [
                     BoxShadow(
-                      color: primaryColor.withValues(alpha: 0.1),
+                      color: const Color(0xFF00F0FF).withValues(alpha: 0.12),
+                      blurRadius: 24,
+                      spreadRadius: -4,
+                      offset: const Offset(0, 8),
+                    ),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.65),
                       blurRadius: 20,
-                      offset: const Offset(0, 10) ),
+                      offset: const Offset(0, 10),
+                    ),
                   ],
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.05) ) ) ) ),
-            
-            // 2. Floating Poster
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            const Color(0xFF141726).withValues(alpha: 0.90),
+                            const Color(0xFF0A0C16).withValues(alpha: 0.95),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // 2. Floating Poster with ember glow
             Positioned(
               top: 0,
-              left: 20,
-              right: 20,
+              left: 20, right: 20,
               height: 280,
               child: Container(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.7),
-                      blurRadius: 25,
-                      offset: const Offset(0, 15) ),
+                      color: Colors.black.withValues(alpha: 0.75),
+                      blurRadius: 30,
+                      offset: const Offset(0, 14),
+                    ),
                     BoxShadow(
-                      color: primaryColor.withValues(alpha: 0.2),
-                      blurRadius: 20,
-                      spreadRadius: -5,
-                      offset: const Offset(0, 10) ),
-                  ] ),
+                      color: CineColors.accentEmber.withValues(alpha: 0.15),
+                      blurRadius: 22,
+                      spreadRadius: -4,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   child: CachedNetworkImage(
                     imageUrl: posterUrl,
-                    fit: BoxFit.cover, 
-                    placeholder: (c, u) => Container(color: Colors.grey[900]),
-                    errorWidget: (c, u, e) => Container(color: Colors.grey[900], child: const Icon(Icons.error)) ) ) ) ),
-            
-            // 3. Floating Rating Badge
+                    fit: BoxFit.cover,
+                    placeholder: (c, u) => Container(
+                      color: CineColors.bgElevated,
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: CineColors.accentNebula, strokeWidth: 2,
+                        ),
+                      ),
+                    ),
+                    errorWidget: (c, u, e) => Container(
+                      color: CineColors.bgElevated,
+                      child: const Icon(Icons.broken_image_rounded, color: Colors.white24, size: 40),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // 3. Star Rating Badge — ember/gold glow
             Positioned(
-              top: 260, // Overlaps the bottom edge of the poster
-              right: 35, 
+              top: 258,
+              right: 32,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF16181C),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.6)),
+                  gradient: const LinearGradient(
+                    colors: [CineColors.accentStar, CineColors.accentEmber],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
+                  borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.amber.withValues(alpha: 0.25),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4) ),
-                  ] ),
+                      color: CineColors.accentStar.withValues(alpha: 0.45),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.star, color: Colors.amber, size: 16),
+                    const Icon(Icons.star_rounded, color: Colors.white, size: 14),
                     const SizedBox(width: 4),
                     Text(
                       currentRating.toStringAsFixed(1),
                       style: GoogleFonts.outfit(
-                        color: Colors.amber,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold ) ),
-                  ] ) ) ),
-            
-            // 4. Overlapping Info Panel
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 4. Info Panel
             Positioned(
               top: 310,
-              left: 20,
-              right: 20,
-              bottom: 15,
+              left: 20, right: 20, bottom: 14,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Builder(
+                    builder: (context) {
+                      final reviewer = (widget.post['user'] ?? widget.post['userHandle'] ?? '').toString();
+                      if (reviewer.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ProfileScreen(userHandle: reviewer),
+                              ),
+                            );
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 9,
+                                backgroundColor: CineColors.accentNebula.withValues(alpha: 0.3),
+                                child: Text(
+                                  reviewer.replaceAll('@', '').isNotEmpty
+                                      ? reviewer.replaceAll('@', '')[0].toUpperCase()
+                                      : 'U',
+                                  style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                reviewer.startsWith('@') ? reviewer : '@$reviewer',
+                                style: GoogleFonts.outfit(
+                                  color: CineColors.accentNebula,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                   Row(
                     children: [
                       Expanded(
                         child: Text(
                           movieTitle,
                           style: GoogleFonts.outfit(
-                            color: const Color(0xFF00F0FF),
-                            fontSize: 22,
+                            color: Colors.white,
+                            fontSize: 20,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 0.5 ),
+                            letterSpacing: 0.3,
+                          ),
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis ) ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                       if (widget.post['isVerified'] == true)
                         Padding(
                           padding: const EdgeInsets.only(left: 8),
                           child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: CineColors.accentIce.withValues(alpha: 0.12),
                               shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: [Color(0xFF00F0FF), Color(0xFFFF0055)] ) ),
-                            child: const Icon(Icons.verified, color: Colors.white, size: 14) ) ),
-                    ] ),
+                              border: Border.all(color: CineColors.accentIce.withValues(alpha: 0.4), width: 1),
+                            ),
+                            child: const Icon(Icons.verified_rounded, color: CineColors.accentIce, size: 13),
+                          ),
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   Expanded(
                     child: Text(
@@ -402,44 +586,99 @@ class _MoviePostCardState extends State<MoviePostCard> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.outfit(
-                        color: Colors.white.withValues(alpha: 0.8),
+                        color: CineColors.textSecondary,
                         fontSize: 14,
-                        height: 1.5 ) ) ),
-                  
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+
                   const Spacer(),
-                  
-                  // Interaction Row (Minimal)
+
+                  // Interaction Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       _buildInteractionIcon(
-                        icon: isLiked
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        color: isLiked ? const Color(0xFFFF0055) : Colors.white54,
+                        icon: isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        color: isLiked ? CineColors.accentCoral : CineColors.textMuted,
                         label: "$likeCount",
-                        onTap: _toggleLike ),
+                        onTap: _toggleLike,
+                        glowColor: isLiked ? CineColors.accentCoral : null,
+                      ),
                       _buildInteractionIcon(
-                        icon: Icons.chat_bubble_outline,
-                        color: Colors.white54,
+                        icon: Icons.chat_bubble_outline_rounded,
+                        color: CineColors.textMuted,
                         label: "${comments.length}",
-                        onTap: _showCommentDialog ),
+                        onTap: _showCommentDialog,
+                      ),
                       _buildInteractionIcon(
-                        icon: Icons.send_rounded,
-                        color: Colors.white54,
-                        label: "Share",
-                        onTap: _showShareSheet ),
-                    ] ),
-                ] ) ),
-          ] ) ) );
+                        icon: isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                        color: isBookmarked ? CineColors.accentStar : CineColors.textMuted,
+                        label: isBookmarked ? "Saved" : "Save",
+                        onTap: _toggleBookmark,
+                        glowColor: isBookmarked ? CineColors.accentStar : null,
+                      ),
+                      GestureDetector(
+                        onTap: _showShareSheet,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: CineColors.accentIce.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: CineColors.accentIce.withValues(alpha: 0.35),
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CineCustomShareIcon(
+                                size: 15,
+                                color: CineColors.accentIce,
+                                style: CineShareIconStyle.standardShare,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                "Share",
+                                style: GoogleFonts.outfit(
+                                  color: CineColors.accentIce,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
-  Widget _buildInteractionIcon({required IconData icon, required Color color, required String label, required VoidCallback onTap}) {
+  Widget _buildInteractionIcon({
+    required IconData icon,
+    required Color color,
+    required String label,
+    required VoidCallback onTap,
+    Color? glowColor,
+  }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        color: Colors.transparent, // increases tap area
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: glowColor != null ? glowColor.withValues(alpha: 0.08) : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -449,8 +688,13 @@ class _MoviePostCardState extends State<MoviePostCard> {
               label,
               style: GoogleFonts.outfit(
                 color: color,
-                fontSize: 14,
-                fontWeight: FontWeight.bold ) ),
-          ] ) ) );
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -4,10 +4,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:ui';
-import '../buzz_details_screen.dart';
-import 'package:flutter_application_1/constants.dart';
+import 'package:flutter_application_1/features/social/buzz_details_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_application_1/core/user_activity_notifier.dart';
+import 'package:flutter_application_1/core/constants.dart';
 
-const _kTileUserId = 'Mobile_User_1';
 
 class DoubleGlassBuzzTile extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -22,13 +23,26 @@ class DoubleGlassBuzzTile extends StatefulWidget {
 class _DoubleGlassBuzzTileState extends State<DoubleGlassBuzzTile> {
   late int _likes;
   bool _hasLiked = false;
+  String _localUserId = '@cineuser';
 
   @override
   void initState() {
     super.initState();
+    // Load real logged-in user handle
+    SharedPreferences.getInstance().then((prefs) {
+      final handle = prefs.getString('profile_handle') ??
+          prefs.getString('userHandle') ??
+          prefs.getString('handle') ??
+          '@cineuser';
+      if (mounted) setState(() {
+        _localUserId = handle;
+        final likedBy = (widget.post['likedBy'] as List?)?.map((e) => e.toString()).toList() ?? [];
+        _hasLiked = likedBy.any((h) => h.replaceAll('@', '').toLowerCase() == handle.replaceAll('@', '').toLowerCase());
+      });
+    });
     _likes = ((widget.post['likes'] ?? 0) as num).toInt();
     final likedBy = (widget.post['likedBy'] as List?)?.cast<String>() ?? [];
-    _hasLiked = likedBy.contains(_kTileUserId);
+    _hasLiked = likedBy.contains(_localUserId);
   }
 
   @override
@@ -40,7 +54,7 @@ class _DoubleGlassBuzzTileState extends State<DoubleGlassBuzzTile> {
       setState(() {
         _likes = ((widget.post['likes'] ?? 0) as num).toInt();
         final likedBy = (widget.post['likedBy'] as List?)?.cast<String>() ?? [];
-        _hasLiked = likedBy.contains(_kTileUserId);
+        _hasLiked = likedBy.contains(_localUserId);
       });
     }
   }
@@ -75,9 +89,9 @@ class _DoubleGlassBuzzTileState extends State<DoubleGlassBuzzTile> {
       widget.post['likes'] = _likes;
       final likedBy = (widget.post['likedBy'] as List?)?.cast<String>() ?? [];
       if (_hasLiked) {
-        if (!likedBy.contains(_kTileUserId)) likedBy.add(_kTileUserId);
+        if (!likedBy.contains(_localUserId)) likedBy.add(_localUserId);
       } else {
-        likedBy.remove(_kTileUserId);
+        likedBy.remove(_localUserId);
       }
       widget.post['likedBy'] = likedBy;
     });
@@ -88,7 +102,7 @@ class _DoubleGlassBuzzTileState extends State<DoubleGlassBuzzTile> {
       final res = await http.post(
         Uri.parse('${AppConstants.industryBuzz}/$postId/like'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'userId': _kTileUserId}) ).timeout(const Duration(seconds: 8));
+        body: json.encode({'userId': _localUserId}) ).timeout(const Duration(seconds: 8));
 
       if (!mounted) return;
       if (res.statusCode != 200) {
@@ -107,9 +121,9 @@ class _DoubleGlassBuzzTileState extends State<DoubleGlassBuzzTile> {
       widget.post['likes'] = _likes;
       final likedBy = (widget.post['likedBy'] as List?)?.cast<String>() ?? [];
       if (_hasLiked) {
-        if (!likedBy.contains(_kTileUserId)) likedBy.add(_kTileUserId);
+        if (!likedBy.contains(_localUserId)) likedBy.add(_localUserId);
       } else {
-        likedBy.remove(_kTileUserId);
+        likedBy.remove(_localUserId);
       }
       widget.post['likedBy'] = likedBy;
     });
@@ -126,7 +140,7 @@ class _DoubleGlassBuzzTileState extends State<DoubleGlassBuzzTile> {
         setState(() {
           _likes = ((widget.post['likes'] ?? 0) as num).toInt();
           final likedBy = (widget.post['likedBy'] as List?)?.cast<String>() ?? [];
-          _hasLiked = likedBy.contains(_kTileUserId);
+          _hasLiked = likedBy.contains(_localUserId);
         });
       }
       if (widget.onReturnFromDetail != null) {
@@ -212,12 +226,24 @@ class _DoubleGlassBuzzTileState extends State<DoubleGlassBuzzTile> {
                               'CRYPTO_SYC',
                               style: GoogleFonts.firaCode(color: Colors.white10, fontSize: 7) ),
                             const Spacer(),
-                            GestureDetector(
-                              onTap: _toggleLike,
-                              child: Icon(
-                                _hasLiked ? Icons.favorite : Icons.favorite_border,
-                                color: _hasLiked ? accent : Colors.white24,
-                                size: 16 ) ),
+                             Row(
+                               children: [
+                                 Icon(
+                                   _hasLiked ? Icons.favorite : Icons.favorite_border,
+                                   color: _hasLiked ? accent : Colors.white60,
+                                   size: 13,
+                                 ),
+                                 const SizedBox(width: 3),
+                                 Text(
+                                   '$_likes',
+                                   style: const TextStyle(
+                                     color: Colors.white60,
+                                     fontSize: 10,
+                                     fontWeight: FontWeight.w600,
+                                   ),
+                                 ),
+                               ],
+                             ),
                           ] ),
                       ] ) ) ) ) ),
 

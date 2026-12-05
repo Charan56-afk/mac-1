@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'error_screen.dart';
+import 'package:flutter_application_1/widgets/error_screen.dart';
 
 enum ScreenState { loading, success, error, empty }
 

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../services/connectivity_service.dart';
+import 'package:flutter_application_1/services/connectivity_service.dart';
 
 /// Full-screen overlay shown when there is NO internet connection.
 /// Automatically dismisses with a "Back Online" toast when connection returns.

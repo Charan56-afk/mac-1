@@ -1,11 +1,14 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_application_1/firebase_options.dart';
 import 'package:flutter_application_1/l10n/app_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
 import 'dart:async';
-import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,51 +17,122 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // --- IMPORTS ---
 // Ensure these files exist in your project folder
-import 'home_screen_v2.dart';
-import 'profile_screen.dart';
+import 'package:flutter_application_1/features/feed/home_screen_v2.dart';
+import 'package:flutter_application_1/features/profile/profile_screen.dart';
+import 'package:flutter_application_1/features/social/direct_messages_screen.dart';
+import 'package:flutter_application_1/services/http_cache_service.dart';
+import 'package:flutter_application_1/services/in_app_messaging_service.dart';
+import 'package:flutter_application_1/services/deep_link_service.dart';
 
-import 'theatre_responses_screen.dart';
-import 'add_review_screen.dart';
-import 'splash_screen.dart';
-import 'movie_details_screen.dart';
-import 'cinematic_details_screen.dart';
-import 'go_live_screen.dart';
-import 'utils.dart'; // [New] Utils
-import 'widgets/pulsing_live_badge.dart';
-import 'guess_movie_game_screen.dart';
-import 'live_video_player_screen.dart';
-import 'live_stream_viewer_screen.dart';
-import 'theme_provider.dart'; // [New] Theme Provider
-import 'widgets/shimmer_loader.dart';
-import 'widgets/screen_state_mixin.dart';
-import 'widgets/connectivity_wrapper.dart';
-import 'services/connectivity_service.dart';
-import 'package:flutter_application_1/constants.dart';
-import 'services/app_settings.dart';
-import 'screens/settings_screen.dart';
+import 'package:flutter_application_1/features/social/theatre_responses_screen.dart';
+import 'package:flutter_application_1/features/social/add_review_screen.dart';
+import 'package:flutter_application_1/features/feed/cinema_search_screen.dart';
+import 'package:flutter_application_1/features/splash/splash_screen.dart';
+import 'package:flutter_application_1/features/auth/login_screen.dart';
+import 'package:flutter_application_1/features/movies/movie_details_screen.dart';
+import 'package:flutter_application_1/features/movies/cinematic_details_screen.dart';
+import 'package:flutter_application_1/features/live/go_live_screen.dart';
+import 'package:flutter_application_1/core/utils.dart'; // [New] Utils
+import 'package:flutter_application_1/features/booking/ticket_booking/my_tickets_screen.dart';
+import 'package:flutter_application_1/widgets/pulsing_live_badge.dart';
+import 'package:flutter_application_1/features/movies/guess_movie_game_screen.dart';
+import 'package:flutter_application_1/features/live/live_video_player_screen.dart';
+import 'package:flutter_application_1/features/live/live_stream_viewer_screen.dart';
+import 'package:flutter_application_1/core/theme_provider.dart'; // [New] Theme Provider
+import 'package:flutter_application_1/widgets/shimmer_loader.dart';
+import 'package:flutter_application_1/widgets/screen_state_mixin.dart';
+import 'package:flutter_application_1/widgets/connectivity_wrapper.dart';
+import 'package:flutter_application_1/services/connectivity_service.dart';
+import 'package:flutter_application_1/widgets/scale_tap.dart';
+import 'package:flutter_application_1/widgets/animated_indexed_stack.dart';
+import 'package:flutter_application_1/core/constants.dart';
+import 'package:flutter_application_1/services/app_settings.dart';
+import 'package:flutter_application_1/screens/settings_screen.dart';
 
 import 'package:media_kit/media_kit.dart'; // [New] MediaKit
 
-import 'services/http_cache_service.dart';
-import 'app_config.dart';
+import 'package:flutter_application_1/core/app_config.dart';
+import 'package:flutter_application_1/services/notification_service.dart';
+
+// Global navigator key for notification tap navigation
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    debugPrint("Firebase initializeApp error: $e");
+  }
+
   try {
     MediaKit.ensureInitialized();
   } catch (e) {
     debugPrint("Failed to initialize MediaKit: $e");
   }
-  await AppConfig.init(); // Load server host from prefs
-  await ThemeController.init();
-  await AppSettings.instance.init();
-  await ConnectivityService.instance.initialize();
-  await HttpCacheService.initialize(); // [NEW] Warm up API response cache for instant startup
-  // Lock entire app to portrait. Only fullscreen video screens unlock temporarily.
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+
+  try {
+    await AppConfig.init(); // Load server host from prefs
+  } catch (e) {
+    debugPrint("AppConfig init error: $e");
+  }
+
+  try {
+    await ThemeController.init();
+  } catch (e) {
+    debugPrint("ThemeController init error: $e");
+  }
+
+  try {
+    await AppSettings.instance.init();
+  } catch (e) {
+    debugPrint("AppSettings init error: $e");
+  }
+
+  try {
+    await ConnectivityService.instance.initialize();
+  } catch (e) {
+    debugPrint("ConnectivityService init error: $e");
+  }
+
+  try {
+    await HttpCacheService.initialize();
+  } catch (e) {
+    debugPrint("HttpCacheService init error: $e");
+  }
+
+  try {
+    NotificationService.navigatorKey = navigatorKey;
+    await NotificationService.initialize();
+  } catch (e) {
+    debugPrint("NotificationService init error: $e");
+  }
+
+  try {
+    await InAppMessagingService.initialize();
+  } catch (e) {
+    debugPrint("InAppMessagingService init error: $e");
+  }
+
+  try {
+    await DeepLinkService.initialize(navKey: navigatorKey);
+  } catch (e) {
+    debugPrint("DeepLinkService init error: $e");
+  }
+
+  try {
+    // Lock entire app to portrait. Only fullscreen video screens unlock temporarily.
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+  } catch (e) {
+    debugPrint("SystemChrome setPreferredOrientations error: $e");
+  }
+
   runApp(const CineSocialApp());
 }
 
@@ -74,6 +148,7 @@ class CineSocialApp extends StatelessWidget {
           valueListenable: LocaleController.localeNotifier,
           builder: (_, Locale currentLocale, c2) {
             return MaterialApp(
+              navigatorKey: navigatorKey,
               scrollBehavior: AppScrollBehavior(),
               debugShowCheckedModeBanner: false,
               title: 'CineSocial',
@@ -84,10 +159,16 @@ class CineSocialApp extends StatelessWidget {
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               home: const SplashScreen(),
+              routes: {
+                '/login': (_) => const LoginScreen(),
+              },
               builder: (context, child) =>
-                  ConnectivityWrapper(child: child ?? const SizedBox.shrink()) );
-          } );
-      } );
+                  ConnectivityWrapper(child: child ?? const SizedBox.shrink()),
+            );
+          },
+        );
+      },
+    );
   }
 }
 
@@ -101,235 +182,363 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen>
     with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+  int _currentIndex = 0;
+  bool _navVisible = true;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  final GlobalKey _headerKey = GlobalKey();
-  bool _appBarVisible = true;
-  double _headerHeight = 140.0; // estimated, measured after first frame
+
+  /// Exposed so child screens can read nav visibility if needed.
+  static final ValueNotifier<bool> navVisible = ValueNotifier(true);
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    // Update IndexedStack when tab changes (only fires on index commit, not every swipe frame)
-    _tabController.addListener(() {
-      if (!_tabController.indexIsChanging) {
-        return;
-      }
-      if (mounted) {
-        setState(() {});
-      }
-      // If leaving home (index 0), immediately signal video to pause
-      if (_tabController.index != 0) {
-        HomeScreenV2.pauseVideo.value = true;
-      } else {
-        HomeScreenV2.pauseVideo.value = false;
-      }
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measureHeader());
+    // Register device push token to backend for active user
+    NotificationService.registerToken();
   }
 
-  void _measureHeader() {
-    final box = _headerKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box != null && box.hasSize) {
-      setState(() => _headerHeight = box.size.height);
+  void _onTabTap(int index) {
+    if (index == _currentIndex) return;
+    _setNavVisible(true); // always restore on tab switch
+    HomeScreenV2.pauseVideo.value = index != 0;
+    setState(() => _currentIndex = index);
+  }
+
+  void _setNavVisible(bool visible) {
+    if (visible == _navVisible) return;
+    setState(() => _navVisible = visible);
+    navVisible.value = visible;
+  }
+
+  // ── Direction-based scroll handler (no offset tracking) ──────────────────
+  bool _onScrollNotification(ScrollNotification n) {
+    if (n is UserScrollNotification) {
+      if (n.direction == ScrollDirection.reverse) {
+        _setNavVisible(false); // user scrolling down → hide
+      } else if (n.direction == ScrollDirection.forward) {
+        _setNavVisible(true);  // user scrolling up → show
+      }
     }
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  bool _handleScrollNotification(ScrollNotification notification) {
-    // Always reveal the header when scrolled back to the top
-    if (notification.metrics.pixels <= 0 && !_appBarVisible) {
-      setState(() => _appBarVisible = true);
-      return false;
-    }
-    if (notification is ScrollUpdateNotification) {
-      final delta = notification.scrollDelta ?? 0;
-      if (delta > 2 && _appBarVisible) {
-        setState(() => _appBarVisible = false);
-      } else if (delta < -2 && !_appBarVisible) {
-        setState(() => _appBarVisible = true);
-      }
+    // Always show when scrolled back to the very top
+    if (n is ScrollEndNotification && n.metrics.pixels <= 0) {
+      _setNavVisible(true);
     }
     return false;
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return RepaintBoundary(
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Color(0xE1050510),
-              border: Border(
-                bottom: BorderSide(color: Color(0xFF00F0FF), width: 0.5) ) ),
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // â”€â”€ Top row: hamburger | title | actions â”€â”€
-                  SizedBox(
-                    height: 56,
-                    child: Row(
-                      children: [
-                        // Leading: hamburger + theatre button
-                        SizedBox(
-                          width: 90,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const SizedBox(width: 8),
-                              InkWell(
-                                onTap: () =>
-                                    _scaffoldKey.currentState?.openDrawer(),
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Colors.white.withValues(alpha: 0.05),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.1 ),
-                                      width: 1 ) ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      _hamburgerLine(const Color(0xFF00F0FF)),
-                                      const SizedBox(height: 4),
-                                      _hamburgerLine(const Color(0xFFFF0055)),
-                                      const SizedBox(height: 4),
-                                      _hamburgerLine(const Color(0xFFFFD700)),
-                                    ] ) ) ),
-                              const SizedBox(width: 6),
-                              GestureDetector(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const TheatreResponsesScreen() ) ),
-                                child: Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF9D00FF),
-                                        Color(0xFF00F0FF),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(
-                                          0xFF9D00FF ).withValues(alpha: 0.4),
-                                        blurRadius: 10 ),
-                                    ] ),
-                                  child: const Icon(
-                                    Icons.movie_filter_rounded,
-                                    color: Colors.white,
-                                    size: 15 ) ) ),
-                            ] ) ),
-                        // Title
-                        Expanded(
-                          child: Center(
-                            child: ShaderMask(
-                              shaderCallback: (b) => const LinearGradient(
-                                colors: [Color(0xFF00F0FF), Color(0xFFFF0055)] ).createShader(b),
-                              child: Text(
-                                AppLocalizations.of(context).appName.toUpperCase(),
-                                style: GoogleFonts.outfit(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 2,
-                                  color: Colors.white ) ) ) ) ),
-                        // Actions
-                        Container(
-                          margin: const EdgeInsets.only(right: 8),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.05) ),
-                          child: IconButton(
-                            icon: const Icon(Icons.school, color: Colors.amber),
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const CinemaKnowledgeScreen() ) ) ) ),
-                        Container(
-                          margin: const EdgeInsets.only(right: 12),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.05) ),
-                          child: IconButton(
-                            icon: const Icon(
-                              Icons.search,
-                              color: Color(0xFF00F0FF) ),
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const AddReviewScreen() ) ) ) ),
-                      ] ) ),
-                  // â”€â”€ Tab bar â”€â”€
-                  TabBar(
-                    controller: _tabController,
-                    indicatorColor: Colors.transparent,
-                    labelColor: const Color(0xFF00F0FF),
-                    unselectedLabelColor: Theme.of(
-                      context ).textTheme.bodySmall?.color,
-                    labelStyle: GoogleFonts.outfit(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16 ),
-                    unselectedLabelStyle: GoogleFonts.outfit(
-                      fontWeight: FontWeight.normal,
-                      fontSize: 16 ),
-                    dividerColor: Colors.transparent,
-                    padding: const EdgeInsets.only(bottom: 10),
-                    tabs: [
-                      Tab(text: AppLocalizations.of(context).cinemaHub2.toUpperCase()),
-                      Tab(
+  // ─── Cinematic top bar ────────────────────────────────────────────────────
+  Widget _buildCinematicHeader(BuildContext context) {
+    final isDark = CineTheme.isDark(context);
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: isDark
+                  ? [
+                      CineColors.bgDepth.withValues(alpha: 0.95),
+                      CineColors.bgVoid.withValues(alpha: 0.90),
+                    ]
+                  : [
+                      Colors.white.withValues(alpha: 0.97),
+                      const Color(0xFFF3F0FF).withValues(alpha: 0.95),
+                    ],
+            ),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Stack(
+              children: [
+                // ── Ember film-strip bottom accent line ──
+                Positioned(
+                  bottom: 0, left: 0, right: 0,
+                  child: Container(
+                    height: 1,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          CineColors.accentEmber,
+                          CineColors.accentNebula,
+                          CineColors.accentIce,
+                          CineColors.accentEmber,
+                          Colors.transparent,
+                        ],
+                        stops: [0.0, 0.15, 0.45, 0.65, 0.85, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: 58,
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 6),
+                      // ── Menu button ──
+                      _headerIconBtn(
+                        icon: Icons.menu_rounded,
+                        onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                        glowColor: CineColors.accentNebula,
+                      ),
+                      const SizedBox(width: 8),
+                      // ── Theatre shortcut ──
+                      GestureDetector(
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const TheatreResponsesScreen(),
+                          ),
+                        ),
                         child: Container(
-                          width: 50,
-                          height: 50,
+                          width: 30,
+                          height: 30,
                           decoration: BoxDecoration(
-                            shape: BoxShape.circle,
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF00F0FF), Color(0xFFFF0055)],
+                              colors: [CineColors.accentEmber, CineColors.accentCoral],
                               begin: Alignment.topLeft,
-                              end: Alignment.bottomRight ),
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(
-                                  0xFF00F0FF ).withValues(alpha: 0.6),
-                                blurRadius: 15,
-                                offset: const Offset(0, 5) ),
-                            ] ),
-                          child: const Icon(
-                            Icons.hub,
-                            color: Colors.white,
-                            size: 28 ) ) ),
-                      Tab(text: AppLocalizations.of(context).profile.toUpperCase()),
-                    ] ),
-                ] ) ) ) ) ) );
+                                color: CineColors.accentEmber.withValues(alpha: 0.45),
+                                blurRadius: 10,
+                              ),
+                            ],
+                          ),
+                          child: const Icon(Icons.movie_filter_rounded, color: Colors.white, size: 15),
+                        ),
+                      ),
+                      // ── Title ──
+                      Expanded(
+                        child: Center(
+                          child: ShaderMask(
+                            shaderCallback: (b) => const LinearGradient(
+                              colors: [
+                                CineColors.accentEmber,   // orange
+                                CineColors.accentStar,    // gold
+                                CineColors.accentNebula,  // purple
+                                CineColors.accentIce,     // cyan
+                                CineColors.accentCoral,   // pink-red
+                              ],
+                              stops: [0.0, 0.25, 0.5, 0.75, 1.0],
+                            ).createShader(b),
+                            child: Text(
+                              AppLocalizations.of(context).appName.toUpperCase(),
+                              style: GoogleFonts.outfit(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 4,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // ── Right actions ──
+                      _headerIconBtn(
+                        icon: Icons.school_rounded,
+                        glowColor: CineColors.accentStar,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const CinemaKnowledgeScreen()),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      _headerIconBtn(
+                        icon: Icons.search_rounded,
+                        glowColor: CineColors.accentIce,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const CinemaSearchScreen()),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
-  Widget _hamburgerLine(Color color) => Container(
-    width: 18,
-    height: 2.5,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(2),
-      boxShadow: [
-        BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 4),
-      ] ) );
+  Widget _headerIconBtn({required IconData icon, required Color glowColor, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: glowColor.withValues(alpha: 0.08),
+          border: Border.all(color: glowColor.withValues(alpha: 0.25), width: 1),
+          boxShadow: [
+            BoxShadow(color: glowColor.withValues(alpha: 0.18), blurRadius: 12),
+          ],
+        ),
+        child: Icon(icon, color: glowColor, size: 18),
+      ),
+    );
+  }
+
+  // ─── PREMIUM BOTTOM NAV content (height collapse handled by call-site) ────
+  // ─── COMPACT ULTRA-TRANSPARENT GLASSMORPHIC NAV ───────────────────────
+  Widget _buildBottomNav(BuildContext context) {
+    const items = [
+      _NavItem(icon: Icons.home_outlined,      activeIcon: Icons.home_rounded,     label: 'HOME',     color: Color(0xFF00FF88)),
+      _NavItem(icon: Icons.forum_outlined,     activeIcon: Icons.forum_rounded,    label: 'MESSAGES', color: Color(0xFF00F0FF)),
+      _NavItem(icon: Icons.show_chart_rounded, activeIcon: Icons.insights_rounded, label: 'INSIGHT',  color: CineColors.accentNebula),
+      _NavItem(icon: Icons.person_outline,     activeIcon: Icons.person_rounded,   label: 'PROFILE',  color: CineColors.accentIce),
+    ];
+
+    final bottomPad  = MediaQuery.of(context).padding.bottom;
+    final activeColor = items[_currentIndex].color;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 44,
+        right: 44,
+        bottom: (bottomPad > 0 ? bottomPad : 10) + 16,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 350),
+          child: LayoutBuilder(
+            builder: (ctx, constraints) {
+              final containerW = constraints.maxWidth;
+              // Symmetric inner horizontal padding to protect against capsule curved ends
+              const hPadding = 8.0;
+              final availableW = containerW - (hPadding * 2);
+              final tabW = availableW / items.length;
+
+              // Refined, perfectly centered pill indicator with comfortable clearance
+              final pillW = (tabW - 10.0).clamp(46.0, 58.0);
+              final pillLeft = hPadding + (tabW * _currentIndex) + ((tabW - pillW) / 2);
+
+              return Container(
+                height: 54,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(32),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.15),
+                      blurRadius: 16,
+                      spreadRadius: 0,
+                      offset: const Offset(0, 4),
+                    ),
+                    BoxShadow(
+                      color: activeColor.withValues(alpha: 0.18),
+                      blurRadius: 20,
+                      spreadRadius: -2,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(32),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(32),
+                        color: CineTheme.navBackground(context),
+                        border: Border.all(
+                          color: CineTheme.navBorder(context),
+                          width: 1.0,
+                        ),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // ── 1. Slim Active Segment Pill (Perfect symmetry & alignment) ──
+                          AnimatedPositioned(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
+                            left: pillLeft,
+                            top: 6,
+                            bottom: 6,
+                            width: pillW,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 300),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(21),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    activeColor.withValues(alpha: 0.35),
+                                    activeColor.withValues(alpha: 0.15),
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: activeColor.withValues(alpha: 0.55),
+                                  width: 1.0,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: activeColor.withValues(alpha: 0.30),
+                                    blurRadius: 12,
+                                    spreadRadius: 0.5,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          // ── 2. Tab Items (perfectly aligned with pill) ─────────
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: hPadding),
+                            child: Row(
+                              children: List.generate(items.length, (i) {
+                                final item     = items[i];
+                                final isActive = _currentIndex == i;
+                                return Expanded(
+                                  child: GestureDetector(
+                                    onTap:    () => _onTabTap(i),
+                                    behavior: HitTestBehavior.opaque,
+                                    child: Center(
+                                      child: AnimatedScale(
+                                        scale:    isActive ? 1.12 : 0.95,
+                                        duration: const Duration(milliseconds: 240),
+                                        curve:    Curves.easeOutBack,
+                                        child: isActive
+                                            ? ShaderMask(
+                                                blendMode: BlendMode.srcIn,
+                                                shaderCallback: (b) => LinearGradient(
+                                                  begin: Alignment.topLeft,
+                                                  end: Alignment.bottomRight,
+                                                  colors: [Colors.white, item.color],
+                                                ).createShader(b),
+                                                child: Icon(item.activeIcon, size: 22),
+                                              )
+                                            : Icon(
+                                                item.icon,
+                                                size: 21,
+                                                color: CineTheme.navInactiveIcon(context),
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -337,55 +546,88 @@ class _MainScreenState extends State<MainScreen>
       key: _scaffoldKey,
       drawer: const SideMenuDrawer(),
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Column(
+      body: Stack(
         children: [
-          // Header collapses to 0 height when scrolling down
-          ClipRect(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 280),
-              curve: Curves.easeInOut,
-              height: _appBarVisible ? _headerHeight : 0.0,
-              child: OverflowBox(
-                minHeight: 0,
-                maxHeight: double.infinity,
-                alignment: Alignment.topCenter,
-                child: SizedBox(key: _headerKey, child: _buildHeader(context)) ) ) ),
-          // Tab content â€” IndexedStack renders only ONE screen at a time
-          // (TabBarView rendered both simultaneously, causing the freeze)
-          Expanded(
-            child: RepaintBoundary(
-              child: NotificationListener<ScrollNotification>(
-                onNotification: _handleScrollNotification,
+          // ── Tab content ──
+          NotificationListener<ScrollNotification>(
+            onNotification: _onScrollNotification,
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: MediaQuery.of(context).padding.top + 58,
+              ),
+              child: RepaintBoundary(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onHorizontalDragEnd: (details) {
                     final vel = details.primaryVelocity ?? 0;
                     if (vel < -300) {
-                      // Swipe left â†’ next tab
-                      final next = (_tabController.index + 1).clamp(0, 2);
-                      // Pause video BEFORE changing tab
-                      HomeScreenV2.pauseVideo.value = true;
-                      _tabController.animateTo(next);
+                      final next = (_currentIndex + 1).clamp(0, 3);
+                      _onTabTap(next);
                     } else if (vel > 300) {
-                      // Swipe right â†’ prev tab
-                      final prev = (_tabController.index - 1).clamp(0, 2);
-                      if (prev != 0) {
-                        HomeScreenV2.pauseVideo.value = true;
-                      } else {
-                        HomeScreenV2.pauseVideo.value = false;
-                      }
-                      _tabController.animateTo(prev);
+                      final prev = (_currentIndex - 1).clamp(0, 3);
+                      _onTabTap(prev);
                     }
                   },
-                  child: IndexedStack(
-                    index: _tabController.index,
+                  child: AnimatedIndexedStack(
+                    index: _currentIndex,
                     children: const [
                       HomeScreenV2(),
+                      DirectMessagesScreen(),
                       InsightScreen(),
                       ProfileScreen(),
-                    ] ) ) ) ) ),
-        ] ) );
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // ── Cinematic top header overlay ──
+          Positioned(
+            top: 0, left: 0, right: 0,
+            child: _buildCinematicHeader(context),
+          ),
+          // ── Floating Glassmorphic Capsule Navigation Bar (Kinetic Depth Fade) ──
+          Positioned(
+            bottom: 0, left: 0, right: 0,
+            child: IgnorePointer(
+              ignoring: !_navVisible,
+              child: AnimatedSlide(
+                offset: _navVisible ? Offset.zero : const Offset(0, 0.65),
+                duration: Duration(milliseconds: _navVisible ? 380 : 250),
+                curve: _navVisible ? Curves.easeOutBack : Curves.easeInOutCubic,
+                child: AnimatedScale(
+                  scale: _navVisible ? 1.0 : 0.88,
+                  duration: Duration(milliseconds: _navVisible ? 380 : 250),
+                  curve: _navVisible ? Curves.easeOutBack : Curves.easeInOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: _navVisible ? 1.0 : 0.0,
+                    duration: Duration(milliseconds: _navVisible ? 320 : 200),
+                    curve: _navVisible ? Curves.easeOutCubic : Curves.easeInCubic,
+                    child: _buildBottomNav(context),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
+} // end _MainScreenState
+
+/// Data holder for a single bottom-nav tab.
+class _NavItem {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final Color color;
+
+  const _NavItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.color,
+  });
 }
 
 // --- SCREEN: TOLLYWOOD TECH KNOWLEDGE (CLEAN VERSION) ---
@@ -409,103 +651,213 @@ class _CinemaKnowledgeScreenState extends State<CinemaKnowledgeScreen>
   Future<void> fetchTopics() async {
     await handleApiState(
       cacheKey: 'tollywood_tech_cache',
-      fetchData: () => HttpCacheService.get(Uri.parse(AppConstants.tollywoodTech)),
+      fetchData: () =>
+          HttpCacheService.get(Uri.parse(AppConstants.tollywoodTech)),
       onDataParsed: (decodedData) {
         if (decodedData is List) {
           topics = decodedData;
         }
-      } );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF050510), // Matches MainScreen background
+      backgroundColor: CineColors.bgVoid,
       appBar: AppBar(
         title: ShaderMask(
           shaderCallback: (b) => const LinearGradient(
-            colors: [Color(0xFF00F0FF), Color(0xFFFF0055)] ).createShader(b),
+            colors: [CineColors.accentEmber, CineColors.accentIce],
+          ).createShader(b),
           child: Text(
-            "TOLLYWOOD TECH",
+            "CINEMA TECH",
             style: GoogleFonts.outfit(
-              fontWeight: FontWeight.bold,
-              letterSpacing: 2,
-              color: Colors.white ) ) ),
-        backgroundColor: Colors.transparent,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 3,
+              fontSize: 18,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        backgroundColor: CineColors.bgDepth,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context) ) ),
+        leading: GestureDetector(
+          onTap: () => Navigator.pop(context),
+          child: Container(
+            margin: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: CineColors.accentNebula.withValues(alpha: 0.12),
+              border: Border.all(color: CineColors.accentNebula.withValues(alpha: 0.3), width: 1),
+            ),
+            child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            height: 1,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Colors.transparent, CineColors.accentEmber, CineColors.accentIce, Colors.transparent],
+              ),
+            ),
+          ),
+        ),
+      ),
       body: buildScreenState(
         onRetry: fetchTopics,
         buildLoading: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
           itemCount: 3,
-          itemBuilder: (_, _) => const FeedCardSkeleton() ),
+          itemBuilder: (_, _) => const FeedCardSkeleton(),
+        ),
         buildSuccess: () => ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           itemCount: topics.length,
           itemBuilder: (context, index) {
             final item = topics[index];
             return Container(
-              margin: const EdgeInsets.only(bottom: 30),
+              margin: const EdgeInsets.only(bottom: 24),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(
-                  alpha: 0.05 ), // Glassmorphism style dark card
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  width: 1 ) ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // IMAGE SECTION
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(20) ),
-                    child: CachedNetworkImage(
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    blurRadius: 24,
+                    spreadRadius: -4,
+                    offset: const Offset(0, 8),
+                  ),
+                  BoxShadow(
+                    color: CineColors.accentNebula.withValues(alpha: 0.08),
+                    blurRadius: 20,
+                    spreadRadius: -2,
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Stack(
+                  children: [
+                    // Image
+                    CachedNetworkImage(
                       imageUrl: item['image'] ?? '',
-                      height: 250,
+                      height: 260,
                       width: double.infinity,
-                      fit: BoxFit.cover, 
+                      fit: BoxFit.cover,
                       filterQuality: FilterQuality.low,
                       placeholder: (c, u) => Container(
-                        height: 250,
-                        color: Colors.grey[900],
-                        child: const Center(
+                        height: 260,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              CineColors.bgElevated,
+                              CineColors.bgGlass,
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                        child: Center(
                           child: CircularProgressIndicator(
-                            color: Color(0xFF00F0FF) ) ) ),
+                            color: CineColors.accentNebula,
+                            strokeWidth: 2,
+                          ),
+                        ),
+                      ),
                       errorWidget: (c, u, e) => Container(
-                        height: 250,
-                        color: Colors.grey[800],
-                        child: const Icon(
-                          Icons.broken_image,
-                          color: Colors.white24,
-                          size: 50 ) ) ) ),
-
-                  // TEXT SECTION (No longer overlapping the image)
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item['title'] ?? 'Tech Update',
-                          style: GoogleFonts.outfit(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF00F0FF) ) ),
-                        const SizedBox(height: 10),
-                        Text(
-                          item['desc'] ?? '',
-                          style: GoogleFonts.outfit(
-                            fontSize: 17,
-                            color: Colors.white.withValues(alpha: 0.9),
-                            height: 1.5 ) ),
-                      ] ) ),
-                ] ) );
-          } ) ) );
+                        height: 260,
+                        color: CineColors.bgElevated,
+                        child: const Icon(Icons.broken_image_rounded, color: Colors.white24, size: 50),
+                      ),
+                    ),
+                    // Gradient overlay
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              CineColors.bgVoid.withValues(alpha: 0.5),
+                              CineColors.bgVoid.withValues(alpha: 0.95),
+                            ],
+                            stops: const [0.0, 0.55, 1.0],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Text content over image
+                    Positioned(
+                      bottom: 0, left: 0, right: 0,
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [CineColors.accentEmber, CineColors.accentCoral],
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'TECH UPDATE',
+                                style: GoogleFonts.outfit(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: 1.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              item['title'] ?? 'Tech Update',
+                              style: GoogleFonts.outfit(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              item['desc'] ?? '',
+                              style: GoogleFonts.outfit(
+                                fontSize: 14,
+                                color: CineColors.textSecondary,
+                                height: 1.5,
+                              ),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Border overlay
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: CineColors.glassBorder, width: 1),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 
@@ -539,13 +891,19 @@ class _AnalyticsSheetState extends State<AnalyticsSheet> with ScreenStateMixin {
   }
 
   Future<void> _calculateStats() async {
+    final prefs = await SharedPreferences.getInstance();
+    final myHandle = (prefs.getString('profile_handle') ??
+        prefs.getString('userHandle') ??
+        prefs.getString('handle') ??
+        '@cineuser').replaceAll('@', '').toLowerCase();
+
     await handleApiState(
       cacheKey: 'analytics_reviews_cache',
       fetchData: () => HttpCacheService.get(Uri.parse(AppConstants.reviews)),
       onDataParsed: (decodedData) {
         if (decodedData is List) {
           List myReviews = decodedData
-              .where((r) => r['user'] == "Mobile_User_1")
+              .where((r) => r['user']?.toString().replaceAll('@', '').toLowerCase() == myHandle)
               .toList();
           Map<String, int> counts = {};
           for (var r in myReviews) {
@@ -560,9 +918,11 @@ class _AnalyticsSheetState extends State<AnalyticsSheet> with ScreenStateMixin {
           }
           int total = counts.values.fold(0, (a, b) => a + b);
           genreStats = counts.map(
-            (key, value) => MapEntry(key, total > 0 ? value / total : 0.0) );
+            (key, value) => MapEntry(key, total > 0 ? value / total : 0.0),
+          );
         }
-      } );
+      },
+    );
   }
 
   @override
@@ -570,49 +930,95 @@ class _AnalyticsSheetState extends State<AnalyticsSheet> with ScreenStateMixin {
     return Container(
       height: MediaQuery.of(context).size.height * 0.65,
       decoration: BoxDecoration(
-        color: kBgColor.withValues(alpha: 0.98),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(40)),
+        color: CineColors.bgDepth,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(36)),
+        border: Border(
+          top: BorderSide(color: CineColors.glassHighlight, width: 1),
+        ),
         boxShadow: [
           BoxShadow(
-            color: kPrimary.withValues(alpha: 0.1),
-            blurRadius: 20,
+            color: CineColors.accentNebula.withValues(alpha: 0.12),
+            blurRadius: 30,
             spreadRadius: 5,
-            offset: const Offset(0, -5) ),
-        ] ),
+            offset: const Offset(0, -5),
+          ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(30),
+        padding: const EdgeInsets.all(28),
         child: Column(
           children: [
+            // Handle bar
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [CineColors.accentNebula, CineColors.accentIce],
+                ),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             // Header
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.pie_chart, color: kPrimary, size: 28),
-                const SizedBox(width: 10),
-                Text(
-                  "GENRE PREFERENCES",
-                  style: GoogleFonts.outfit(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 1.5 ) ),
-              ] ),
-            const SizedBox(height: 30),
-
-            // Chart Content
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [CineColors.accentNebula, CineColors.accentIce],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: CineColors.accentNebula.withValues(alpha: 0.4),
+                        blurRadius: 12,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.donut_large_rounded, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 12),
+                ShaderMask(
+                  shaderCallback: (b) => const LinearGradient(
+                    colors: [Colors.white, CineColors.accentIce],
+                  ).createShader(b),
+                  child: Text(
+                    "GENRE STATS",
+                    style: GoogleFonts.outfit(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            // Chart
             Expanded(
               child: buildScreenState(
                 onRetry: _calculateStats,
-                buildLoading: const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF00F0FF)) ),
+                buildLoading: Center(
+                  child: CircularProgressIndicator(
+                    color: CineColors.accentNebula,
+                    strokeWidth: 2,
+                  ),
+                ),
                 buildSuccess: () => genreStats.isEmpty
                     ? Center(
                         child: Text(
                           "No Data",
-                          style: GoogleFonts.outfit(color: Colors.white54) ) )
+                          style: GoogleFonts.outfit(color: CineColors.textMuted),
+                        ),
+                      )
                     : Row(
                         children: [
-                          // Pie Chart Section
                           Expanded(
                             flex: 3,
                             child: AspectRatio(
@@ -620,73 +1026,92 @@ class _AnalyticsSheetState extends State<AnalyticsSheet> with ScreenStateMixin {
                               child: PieChart(
                                 PieChartData(
                                   pieTouchData: PieTouchData(
-                                    touchCallback:
-                                        (FlTouchEvent event, pieTouchResponse) {
-                                          setState(() {
-                                            if (!event
-                                                    .isInterestedForInteractions ||
-                                                pieTouchResponse == null ||
-                                                pieTouchResponse
-                                                        .touchedSection ==
-                                                    null) {
-                                              touchedIndex = -1;
-                                              return;
-                                            }
-                                            touchedIndex = pieTouchResponse
-                                                .touchedSection!
-                                                .touchedSectionIndex;
-                                          });
-                                        } ),
+                                    touchCallback: (FlTouchEvent event, pieTouchResponse) {
+                                      setState(() {
+                                        if (!event.isInterestedForInteractions ||
+                                            pieTouchResponse == null ||
+                                            pieTouchResponse.touchedSection == null) {
+                                          touchedIndex = -1;
+                                          return;
+                                        }
+                                        touchedIndex = pieTouchResponse.touchedSection!.touchedSectionIndex;
+                                      });
+                                    },
+                                  ),
                                   borderData: FlBorderData(show: false),
-                                  sectionsSpace: 4, // Space between sections
-                                  centerSpaceRadius: 40, // Donut chart style
-                                  sections: _showingSections() ) ) ) ),
+                                  sectionsSpace: 3,
+                                  centerSpaceRadius: 44,
+                                  sections: _showingSections(),
+                                ),
+                              ),
+                            ),
+                          ),
                           const SizedBox(width: 20),
-                          // Legend Section
                           Expanded(
                             flex: 2,
                             child: ListView(
                               children: genreStats.entries.map((e) {
-                                final index = genreStats.keys.toList().indexOf(
-                                  e.key );
-                                final color =
-                                    kPieColors[index % kPieColors.length];
+                                final index = genreStats.keys.toList().indexOf(e.key);
+                                final color = kPieColors[index % kPieColors.length];
                                 final pct = (e.value * 100).toStringAsFixed(1);
                                 return Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.only(bottom: 12),
                                   child: Row(
                                     children: [
                                       Container(
-                                        width: 16,
-                                        height: 16,
+                                        width: 10,
+                                        height: 10,
                                         decoration: BoxDecoration(
                                           color: color,
-                                          shape: BoxShape.circle ) ),
-                                      const SizedBox(width: 8),
+                                          shape: BoxShape.circle,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: color.withValues(alpha: 0.5),
+                                              blurRadius: 6,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
                                       Expanded(
                                         child: Text(
                                           e.key,
                                           style: GoogleFonts.outfit(
-                                            color: Colors.white,
-                                            fontSize: 14 ) ) ),
+                                            color: CineColors.textSecondary,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
                                       Text(
                                         "$pct%",
                                         style: GoogleFonts.outfit(
-                                          color: Colors.white70,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold ) ),
-                                    ] ) );
-                              }).toList() ) ),
-                        ] ) ) ),
-          ] ) ) );
+                                          color: color,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   List<PieChartSectionData> _showingSections() {
     return genreStats.entries.map((e) {
       final index = genreStats.keys.toList().indexOf(e.key);
       final isTouched = index == touchedIndex;
-      final fontSize = isTouched ? 20.0 : 16.0;
-      final radius = isTouched ? 60.0 : 50.0;
+      final fontSize = isTouched ? 18.0 : 14.0;
+      final radius = isTouched ? 64.0 : 52.0;
       final color = kPieColors[index % kPieColors.length];
       final pct = (e.value * 100).toStringAsFixed(0);
 
@@ -699,7 +1124,9 @@ class _AnalyticsSheetState extends State<AnalyticsSheet> with ScreenStateMixin {
           fontSize: fontSize,
           fontWeight: FontWeight.bold,
           color: Colors.white,
-          shadows: [const Shadow(color: Colors.black, blurRadius: 2)] ) );
+          shadows: [const Shadow(color: Colors.black, blurRadius: 4)],
+        ),
+      );
     }).toList();
   }
 }
@@ -713,11 +1140,20 @@ class FeedScreen extends StatefulWidget {
 
 class _FeedScreenState extends State<FeedScreen> with ScreenStateMixin {
   List posts = [];
-  final String currentUserId = "Mobile_User_1";
+  String currentUserId = '@cineuser'; // Loaded from SharedPreferences
 
   @override
   void initState() {
     super.initState();
+    // Load real user handle
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted) setState(() {
+        currentUserId = prefs.getString('profile_handle') ??
+            prefs.getString('userHandle') ??
+            prefs.getString('handle') ??
+            '@cineuser';
+      });
+    });
     fetchPosts();
   }
 
@@ -729,7 +1165,8 @@ class _FeedScreenState extends State<FeedScreen> with ScreenStateMixin {
         if (decodedData is List) {
           posts = decodedData;
         }
-      } );
+      },
+    );
   }
 
   @override
@@ -739,7 +1176,8 @@ class _FeedScreenState extends State<FeedScreen> with ScreenStateMixin {
       buildLoading: ListView.builder(
         padding: const EdgeInsets.fromLTRB(10, 20, 10, 80),
         itemCount: 3,
-        itemBuilder: (_, _) => const FeedCardSkeleton() ),
+        itemBuilder: (_, _) => const FeedCardSkeleton(),
+      ),
       buildSuccess: () => RefreshIndicator(
         onRefresh: fetchPosts,
         child: ListView.separated(
@@ -747,7 +1185,10 @@ class _FeedScreenState extends State<FeedScreen> with ScreenStateMixin {
           itemCount: posts.length,
           separatorBuilder: (c, i) => const SizedBox(height: 30),
           itemBuilder: (context, index) =>
-              MoviePostCard(post: posts[index], currentUserId: currentUserId) ) ) );
+              MoviePostCard(post: posts[index], currentUserId: currentUserId),
+        ),
+      ),
+    );
   }
 }
 
@@ -797,7 +1238,8 @@ class _MoviePostCardState extends State<MoviePostCard> {
       await http.put(
         Uri.parse('${AppConstants.reviews}/${widget.post['_id']}/rate'),
         headers: {"Content-Type": "application/json"},
-        body: json.encode({"rating": newRating}) );
+        body: json.encode({"rating": newRating}),
+      );
     } catch (e) {
       debugPrint("Rating failed: $e");
     }
@@ -813,7 +1255,8 @@ class _MoviePostCardState extends State<MoviePostCard> {
           height: 400,
           decoration: BoxDecoration(
             color: const Color(0xFF1A1A2E).withValues(alpha: 0.98),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)) ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+          ),
           child: Column(
             children: [
               const SizedBox(height: 20),
@@ -822,7 +1265,9 @@ class _MoviePostCardState extends State<MoviePostCard> {
                 style: GoogleFonts.outfit(
                   color: Colors.white,
                   fontSize: 18,
-                  fontWeight: FontWeight.bold ) ),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 20),
               Expanded(
                 child: ListView.builder(
@@ -831,23 +1276,35 @@ class _MoviePostCardState extends State<MoviePostCard> {
                     final friend = globalFriendsList[index];
                     return ListTile(
                       leading: CircleAvatar(
-                        backgroundImage: NetworkImage(friend['avatar']!) ),
+                        backgroundImage: NetworkImage(friend['avatar']!),
+                      ),
                       title: Text(
                         friend['name']!,
-                        style: const TextStyle(color: Colors.white) ),
+                        style: const TextStyle(color: Colors.white),
+                      ),
                       trailing: const Icon(
                         Icons.send,
-                        color: Color(0xFF00F0FF) ),
+                        color: Color(0xFF00F0FF),
+                      ),
                       onTap: () {
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              "Sent '${widget.post['movieTitle']}' to ${friend['name']}!" ) ) );
-                      } );
-                  } ) ),
-            ] ) );
-      } );
+                              "Sent '${widget.post['movieTitle']}' to ${friend['name']}!",
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   void _showCommentDialog() {
@@ -859,7 +1316,8 @@ class _MoviePostCardState extends State<MoviePostCard> {
           backgroundColor: const Color(0xFF1A1A2E),
           title: Text(
             "Add Comment",
-            style: GoogleFonts.outfit(color: Colors.white) ),
+            style: GoogleFonts.outfit(color: Colors.white),
+          ),
           content: TextField(
             controller: commentController,
             style: const TextStyle(color: Colors.white),
@@ -867,24 +1325,30 @@ class _MoviePostCardState extends State<MoviePostCard> {
               hintText: "Type your thoughts...",
               hintStyle: TextStyle(color: Colors.white54),
               enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF00F0FF)) ) ) ),
+                borderSide: BorderSide(color: Color(0xFF00F0FF)),
+              ),
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel", style: TextStyle(color: Colors.grey)) ),
+              child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
+            ),
             ElevatedButton(
               onPressed: () async {
                 if (commentController.text.isNotEmpty) {
                   final navigator = Navigator.of(context);
                   final url = Uri.parse(
-                    '${AppConstants.reviews}/${widget.post['_id']}/comment' );
+                    '${AppConstants.reviews}/${widget.post['_id']}/comment',
+                  );
                   await http.post(
                     url,
                     headers: {"Content-Type": "application/json"},
                     body: json.encode({
                       "user": widget.currentUserId,
                       "text": commentController.text,
-                    }) );
+                    }),
+                  );
                   setState(() {
                     comments.add({
                       "user": widget.currentUserId,
@@ -895,14 +1359,20 @@ class _MoviePostCardState extends State<MoviePostCard> {
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00F0FF) ),
+                backgroundColor: const Color(0xFF00F0FF),
+              ),
               child: const Text(
                 "Post",
                 style: TextStyle(
                   color: Colors.black,
-                  fontWeight: FontWeight.bold ) ) ),
-          ] );
-      } );
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Widget _buildInteractiveStars() {
@@ -915,8 +1385,12 @@ class _MoviePostCardState extends State<MoviePostCard> {
             child: Icon(
               index < currentRating ? Icons.star : Icons.star_border,
               color: Colors.amber,
-              size: 22 ) ) );
-      }) );
+              size: 22,
+            ),
+          ),
+        );
+      }),
+    );
   }
 
   @override
@@ -925,8 +1399,6 @@ class _MoviePostCardState extends State<MoviePostCard> {
     final comment = widget.post['comment'] ?? "No description";
     final posterUrl = widget.post['posterUrl'] ?? "";
 
-    final primaryColor = Theme.of(context).colorScheme.primary;
-
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -934,7 +1406,11 @@ class _MoviePostCardState extends State<MoviePostCard> {
           MaterialPageRoute(
             builder: (context) => MovieDetailsScreen(
               movie: widget.post,
-              heroTag: widget.post['_id'] ) ) );
+              heroTag: widget.post['_id'],
+              showBookingButton: false,
+            ),
+          ),
+        );
       },
       child: SizedBox(
         height: 520,
@@ -948,13 +1424,19 @@ class _MoviePostCardState extends State<MoviePostCard> {
               margin: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30),
+                border: Border.all(
+                  color: const Color(0xFF00F0FF).withValues(alpha: 0.3),
+                  width: 1.5,
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: primaryColor.withValues(alpha: 0.3),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 8) ),
-                ] ),
+                    color: const Color(0xFF00F0FF).withValues(alpha: 0.2),
+                    blurRadius: 24,
+                    spreadRadius: 1,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(30),
                 child: Stack(
@@ -962,11 +1444,13 @@ class _MoviePostCardState extends State<MoviePostCard> {
                   children: [
                     CachedNetworkImage(
                       imageUrl: posterUrl,
-                      fit: BoxFit.cover, 
+                      fit: BoxFit.cover,
                       placeholder: (c, u) => Container(color: Colors.grey[900]),
                       errorWidget: (c, u, e) => Container(
                         color: Colors.grey[900],
-                        child: const Icon(Icons.error) ) ),
+                        child: const Icon(Icons.error),
+                      ),
+                    ),
                     Container(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -975,7 +1459,10 @@ class _MoviePostCardState extends State<MoviePostCard> {
                           colors: [
                             Colors.transparent,
                             Colors.black.withValues(alpha: 0.9),
-                          ] ) ) ),
+                          ],
+                        ),
+                      ),
+                    ),
 
                     // Interaction Layer
                     Positioned(
@@ -990,7 +1477,9 @@ class _MoviePostCardState extends State<MoviePostCard> {
                             style: GoogleFonts.outfit(
                               color: const Color(0xFF00F0FF),
                               fontSize: 26,
-                              fontWeight: FontWeight.bold ) ),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           const SizedBox(height: 10),
                           Text(
                             comment,
@@ -998,17 +1487,14 @@ class _MoviePostCardState extends State<MoviePostCard> {
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.outfit(
                               color: Colors.white.withValues(alpha: 0.9),
-                              fontSize: 16 ) ),
+                              fontSize: 16,
+                            ),
+                          ),
                           const SizedBox(height: 20),
 
                           // --- INTERACTION ROW ---
                           Row(
                             children: [
-                              // Rating Stars
-                              _buildInteractiveStars(),
-
-                              const SizedBox(width: 15),
-
                               // Rating Stars
                               _buildInteractiveStars(),
 
@@ -1022,14 +1508,19 @@ class _MoviePostCardState extends State<MoviePostCard> {
                                     const Icon(
                                       Icons.chat_bubble_outline,
                                       color: Colors.white,
-                                      size: 22 ),
+                                      size: 22,
+                                    ),
                                     const SizedBox(width: 4),
                                     Text(
                                       "${comments.length}",
                                       style: const TextStyle(
                                         color: Colors.white70,
-                                        fontSize: 12 ) ),
-                                  ] ) ),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
 
                               const Spacer(),
 
@@ -1039,11 +1530,22 @@ class _MoviePostCardState extends State<MoviePostCard> {
                                 child: const Icon(
                                   Icons.send_rounded,
                                   color: Colors.white,
-                                  size: 24 ) ),
-                            ] ),
-                        ] ) ),
-                  ] ) ) ),
-          ] ) ) );
+                                  size: 24,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -1099,6 +1601,7 @@ class _InsightScreenState extends State<InsightScreen>
   bool isLoading = true;
   String _accountType = 'User';
   Timer? _livestreamPollTimer;
+  bool _isFetchingLiveStreams = false;
 
   late PageController _pageController;
 
@@ -1125,15 +1628,6 @@ class _InsightScreenState extends State<InsightScreen>
     }
   }
 
-  void _loadAccountTypeIfNeeded() {
-    CacheUtility.getProfileValue('accountType').then((type) {
-      final newType = type ?? 'User';
-      if (newType != _accountType && mounted) {
-        setState(() => _accountType = newType);
-      }
-    });
-  }
-
   @override
   void dispose() {
     _livestreamPollTimer?.cancel();
@@ -1142,12 +1636,15 @@ class _InsightScreenState extends State<InsightScreen>
   }
 
   Future<void> _fetchLiveStreamsOnly() async {
+    if (_isFetchingLiveStreams) return;
+    _isFetchingLiveStreams = true;
     try {
       List userStreams = [];
       try {
         final liveResponse = await HttpCacheService.get(
           Uri.parse('${AppConstants.hub}/livestreams'),
-          forceRefresh: true );
+          forceRefresh: true,
+        );
         if (liveResponse.statusCode == 200) {
           userStreams = json.decode(liveResponse.body);
         }
@@ -1198,6 +1695,8 @@ class _InsightScreenState extends State<InsightScreen>
       }
     } catch (e) {
       debugPrint('Background livestream fetch error: $e');
+    } finally {
+      _isFetchingLiveStreams = false;
     }
   }
 
@@ -1208,7 +1707,8 @@ class _InsightScreenState extends State<InsightScreen>
       try {
         final liveResponse = await HttpCacheService.get(
           Uri.parse('${AppConstants.hub}/livestreams'),
-          forceRefresh: true );
+          forceRefresh: true,
+        );
         if (liveResponse.statusCode == 200) {
           userStreams = json.decode(liveResponse.body);
         }
@@ -1224,6 +1724,40 @@ class _InsightScreenState extends State<InsightScreen>
         if (mounted) {
           setState(() {
             showing = data['showing'] ?? [];
+            if (showing.isEmpty) {
+              showing = [
+                {
+                  'title': 'Pushpa 2: The Rule',
+                  'imageUrl': 'https://picsum.photos/seed/pushpa2/400/600',
+                  'videoUrl': 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+                  'status': 'Now Showing',
+                  'statusColor': '4294961664',
+                  'rating': 4.8,
+                  'genre': 'Action / Drama',
+                  'synopsis': 'The clash escalates as Pushpa Raj expands his syndicate empire.',
+                },
+                {
+                  'title': 'Devara: Part 1',
+                  'imageUrl': 'https://picsum.photos/seed/devara/400/600',
+                  'videoUrl': 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+                  'status': 'Trending #1',
+                  'statusColor': '4278255615',
+                  'rating': 4.6,
+                  'genre': 'Action / Coastal Epic',
+                  'synopsis': 'An epic saga set in coastal lands ruled by courage and fearlessness.',
+                },
+                {
+                  'title': 'Kalki 2898 AD',
+                  'imageUrl': 'https://picsum.photos/seed/kalki/400/600',
+                  'videoUrl': 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+                  'status': 'Blockbuster',
+                  'statusColor': '4294953728',
+                  'rating': 4.9,
+                  'genre': 'Sci-Fi / Mythological',
+                  'synopsis': 'A futuristic world set in 2898 AD where mythological destiny awaits.',
+                },
+              ];
+            }
             events = data['events'] ?? [];
 
             // CORS-friendly movie event images (picsum.photos sends Access-Control-Allow-Origin: *)
@@ -1354,10 +1888,10 @@ class _InsightScreenState extends State<InsightScreen>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    _loadAccountTypeIfNeeded();
     if (isLoading) {
       return const Center(
-        child: CircularProgressIndicator(color: Color(0xFF00F0FF)) );
+        child: CircularProgressIndicator(color: Color(0xFF00F0FF)),
+      );
     }
 
     return RefreshIndicator(
@@ -1382,7 +1916,9 @@ class _InsightScreenState extends State<InsightScreen>
                     colors: [
                       const Color(0xFF00F0FF).withValues(alpha: 0.15),
                       Colors.transparent,
-                    ] ) ),
+                    ],
+                  ),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1391,18 +1927,25 @@ class _InsightScreenState extends State<InsightScreen>
                       style: GoogleFonts.outfit(
                         fontSize: 14,
                         color: Colors.white54,
-                        letterSpacing: 4 ) ),
+                        letterSpacing: 4,
+                      ),
+                    ),
                     Text(
                       "CINEMA POINT",
                       style: GoogleFonts.outfit(
                         fontSize: 32,
                         fontWeight: FontWeight.w900,
                         color: Colors.white,
-                        height: 1.0 ) ),
-                  ] ) ) ),
+                        height: 1.0,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
-            // 1.5 LIVE STREAMS SECTION
-            if (liveStreams.isNotEmpty)
+            // 1.5 LIVE STREAMS SECTION — hidden in Beta
+            if (!AppConfig.isBeta && liveStreams.isNotEmpty)
               SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1418,15 +1961,20 @@ class _InsightScreenState extends State<InsightScreen>
                             style: GoogleFonts.outfit(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white ) ),
+                              color: Colors.white,
+                            ),
+                          ),
                           const Spacer(),
                           const PulsingLiveBadge(),
-                        ] ) ),
+                        ],
+                      ),
+                    ),
 
-                    // Go Live button — only for certified creators
-                    if (_accountType == 'Production House' ||
+                    // Go Live button — only for certified creators, hidden in Beta
+                    if (!AppConfig.isBeta &&
+                        (_accountType == 'Production House' ||
                         _accountType == 'Event Manager' ||
-                        _accountType == 'Certified User')
+                        _accountType == 'Certified User'))
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 10, 20, 15),
                         child: SizedBox(
@@ -1436,55 +1984,125 @@ class _InsightScreenState extends State<InsightScreen>
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => const GoLiveScreen() ) );
+                                  builder: (context) => const GoLiveScreen(),
+                                ),
+                              );
                             },
                             icon: const Icon(Icons.videocam_rounded, size: 18),
                             label: Text(
                               'Go Live',
                               style: GoogleFonts.outfit(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 15 ) ),
+                                fontSize: 15,
+                              ),
+                            ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFFF0055),
                               foregroundColor: Colors.white,
                               minimumSize: const Size(double.infinity, 46),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14) ),
-                              elevation: 0 ) ) ) )
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              elevation: 0,
+                            ),
+                          ),
+                        ),
+                      )
                     else
                       const SizedBox(height: 15),
 
-                    SizedBox(
-                      height: 250,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        itemCount: liveStreams.length,
-                        itemBuilder: (context, index) {
-                          final stream = liveStreams[index];
-                          return _LiveStreamCard(stream: stream);
-                        } ) ),
-                  ] ) ),
+                    // LIVE NOW section — hidden in Beta
+                    if (!AppConfig.isBeta)
+                      SizedBox(
+                        height: 250,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          itemCount: liveStreams.length,
+                          itemBuilder: (context, index) {
+                            final stream = liveStreams[index];
+                            return _LiveStreamCard(stream: stream);
+                          },
+                        ),
+                      ),
+                    const SizedBox(height: 30),
+                  ],
+                ),
+              ),
 
             // 2. TRENDING TITLE
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
-                  vertical: 10 ),
+                  vertical: 10,
+                ),
                 child: Row(
                   children: [
                     const Icon(
                       Icons.local_fire_department,
-                      color: Colors.amber ),
+                      color: Colors.amber,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       "TRENDING NOW",
                       style: GoogleFonts.outfit(
-                        fontSize: 18,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white ) ),
-                  ] ) ) ),
+                        color: Colors.white,
+                      ),
+                    ),
+                    const Spacer(),
+                    ScaleTap(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const MyTicketsScreen(),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF00F0FF), Color(0xFF0099BB)],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF00F0FF).withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.confirmation_number_rounded,
+                              color: Colors.black,
+                              size: 14,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              "MY TICKETS",
+                              style: GoogleFonts.outfit(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.black,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
             // 3. CAROUSEL
             SliverToBoxAdapter(
@@ -1492,68 +2110,145 @@ class _InsightScreenState extends State<InsightScreen>
                   ? const Center(
                       child: Text(
                         "No movies showing",
-                        style: TextStyle(color: Colors.white54) ) )
-                  : SizedBox(
-                      height: 380,
-                      child: PageView.builder(
-                        controller: _pageController,
-                        itemCount: showing.length,
-                        itemBuilder: (context, index) {
-                          final item = showing[index];
-                          final Color statusColor = () {
-                            try {
-                              return Color(int.parse(item['statusColor']));
-                            } catch (e) {
-                              return Colors.amber;
-                            }
-                          }();
-
-                          return AnimatedBuilder(
+                        style: TextStyle(color: Colors.white54),
+                      ),
+                    )
+                  : Stack(
+                      children: [
+                        // Dynamic background glow (backside of the cards)
+                        Positioned.fill(
+                          child: AnimatedBuilder(
                             animation: _pageController,
                             builder: (context, child) {
-                              double value = 0;
-                              if (_pageController.position.haveDimensions) {
-                                value = index - (_pageController.page ?? 0);
-                                value = (1 - (value.abs() * 0.3)).clamp(
-                                  0.0,
-                                  1.0 );
-                              } else {
-                                value = index == 0 ? 1.0 : 0.7;
+                              double page = 0;
+                              if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                                page = _pageController.page ?? 0;
                               }
+                              
+                              final List<Color> indexColors = [
+                                const Color(0xFF10F9C5), // Cyberpunk Neo-Mint
+                                const Color(0xFFFFD166), // Cyberpunk Gold
+                                const Color(0xFFFF9E00), // Amber Coral
+                                const Color(0xFF7209B7), // Deep Violet
+                                const Color(0xFF3F37C9), // Electric Indigo
+                                const Color(0xFF4CC9F0), // Sky Cyan Glow
+                              ];
+                              
+                              final int floor = page.floor();
+                              final int ceil = page.ceil();
+                              final double fraction = page - floor;
+                              
+                              final Color color1 = indexColors[floor % indexColors.length];
+                              final Color color2 = indexColors[ceil % indexColors.length];
+                              
+                              final Color blendedColor = Color.lerp(color1, color2, fraction) ?? color1;
+                              
+                              return Container(
+                                decoration: BoxDecoration(
+                                  gradient: RadialGradient(
+                                    center: Alignment.center,
+                                    radius: 1.2,
+                                    colors: [
+                                      blendedColor.withValues(alpha: 0.15),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        Column(
+                          children: [
+                            SizedBox(
+                              height: 380,
+                              child: PageView.builder(
+                                controller: _pageController,
+                                itemCount: showing.length,
+                                itemBuilder: (context, index) {
+                                  final item = showing[index];
+                                  final Color statusColor = () {
+                                    try {
+                                      return Color(int.parse(item['statusColor']));
+                                    } catch (e) {
+                                      return Colors.amber;
+                                    }
+                                  }();
+                                  final List<Color> indexColors = [
+                                    const Color(0xFF10F9C5), // Cyberpunk Neo-Mint
+                                    const Color(0xFFFFD166), // Cyberpunk Gold
+                                    const Color(0xFFFF9E00), // Amber Coral
+                                    const Color(0xFF7209B7), // Deep Violet
+                                    const Color(0xFF3F37C9), // Electric Indigo
+                                    const Color(0xFF4CC9F0), // Sky Cyan Glow
+                                  ];
+                                  final Color cardColor = indexColors[index % indexColors.length];
 
-                              return Center(
-                                child: SizedBox(
-                                  height: Curves.easeOut.transform(value) * 380,
-                                  width: Curves.easeOut.transform(value) * 280,
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      Map movieData = {
-                                        "movieTitle": item['title'],
-                                        "posterUrl": item['imageUrl'],
-                                        "rating": item['rating'] ?? 4.5,
-                                        "genre": item['genre'] ?? "Trending",
-                                        "synopsis":
-                                            item['synopsis'] ??
-                                            "No synopsis available yet.",
-                                        "budget": item['budget'] ?? "N/A",
-                                        "boxOffice": item['boxOffice'] ?? "N/A",
-                                        "runtime": item['runtime'] ?? "2h 30m",
-                                        "cast": item['cast'] ?? [],
-                                      };
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (c) =>
-                                              CinematicDetailsScreen(
-                                                movie: movieData,
-                                                heroTag: item['title'] ) ) );
+                                  return AnimatedBuilder(
+                                    animation: _pageController,
+                                    builder: (context, child) {
+                                      double value = 0;
+                                      if (_pageController.hasClients && _pageController.position.haveDimensions) {
+                                        value = index - (_pageController.page ?? 0);
+                                        value = (1 - (value.abs() * 0.3)).clamp(
+                                          0.0,
+                                          1.0,
+                                        );
+                                      } else {
+                                        value = index == 0 ? 1.0 : 0.7;
+                                      }
+
+                                      return Center(
+                                        child: SizedBox(
+                                          height: Curves.easeOut.transform(value) * 380,
+                                          width: Curves.easeOut.transform(value) * 280,
+                                          child: GestureDetector(
+                                            onTap: () {
+                                              Map movieData = {
+                                                "movieTitle": item['title'],
+                                                "posterUrl": item['imageUrl'],
+                                                "videoUrl": item['videoUrl'],
+                                                "rating": item['rating'] ?? 4.5,
+                                                "genre": item['genre'] ?? "Trending",
+                                                "synopsis":
+                                                    item['synopsis'] ??
+                                                    "No synopsis available yet.",
+                                                "budget": item['budget'] ?? "N/A",
+                                                "boxOffice": item['boxOffice'] ?? "N/A",
+                                                "runtime": item['runtime'] ?? "2h 30m",
+                                                "cast": item['cast'] ?? [],
+                                              };
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (c) =>
+                                                      CinematicDetailsScreen(
+                                                        movie: movieData,
+                                                        heroTag: item['title'],
+                                                      ),
+                                                ),
+                                              );
+                                            },
+                                            child: _CarouselCard(
+                                              item: item,
+                                              statusColor: statusColor,
+                                              cardColor: cardColor,
+                                              scaleValue: value,
+                                            ),
+                                          ),
+                                        ),
+                                      );
                                     },
-                                    child: _CarouselCard(
-                                      item: item,
-                                      statusColor: statusColor,
-                                      scaleValue: value ) ) ) );
-                            } );
-                        } ) ) ),
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 35),
+                          ],
+                        ),
+                      ],
+                    ),
+            ),
 
             // 4. LIVE EVENTS TITLE
             SliverToBoxAdapter(
@@ -1568,8 +2263,13 @@ class _InsightScreenState extends State<InsightScreen>
                       style: GoogleFonts.outfit(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white ) ),
-                  ] ) ) ),
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
             // 5. EVENTS LIST
             if (events.isEmpty)
@@ -1577,7 +2277,10 @@ class _InsightScreenState extends State<InsightScreen>
                 child: Center(
                   child: Text(
                     "No events scheduled",
-                    style: TextStyle(color: Colors.white24) ) ) )
+                    style: TextStyle(color: Colors.white24),
+                  ),
+                ),
+              )
             else
               SliverToBoxAdapter(
                 child: Container(
@@ -1594,23 +2297,32 @@ class _InsightScreenState extends State<InsightScreen>
                         event: e['event'],
                         date: e['dateLocation'],
                         color: Color(int.parse(e['color'])),
-                        imageUrl: e['imageUrl'] );
-                    } ) ) ),
+                        imageUrl: e['imageUrl'],
+                      );
+                    },
+                  ),
+                ),
+              ),
 
             // BOTTOM PADDING
             const SliverToBoxAdapter(child: SizedBox(height: 100)),
-          ] ) ) );
+          ],
+        ),
+      ),
+    );
   }
 }
 
 class _CarouselCard extends StatelessWidget {
   final Map item;
   final Color statusColor;
+  final Color cardColor;
   final double scaleValue;
 
   const _CarouselCard({
     required this.item,
     required this.statusColor,
+    required this.cardColor,
     required this.scaleValue,
   });
 
@@ -1622,62 +2334,102 @@ class _CarouselCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: statusColor.withValues(alpha: 0.4 * scaleValue),
-            blurRadius: 20,
-            spreadRadius: 2 ),
-        ] ),
+            color: cardColor.withValues(alpha: 0.45 * scaleValue),
+            blurRadius: 25,
+            spreadRadius: 3,
+          ),
+        ],
+      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CachedNetworkImage(
-              imageUrl: item['imageUrl'],
-              fit: BoxFit.cover, 
-              placeholder: (c, u) => Container(color: Colors.grey[900]) ),
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.9),
-                  ],
-                  stops: const [0.6, 1.0] ) ) ),
+            // 1. Poster Image
+            RepaintBoundary(
+              child: CachedNetworkImage(
+                imageUrl: item['imageUrl'] ?? '',
+                fit: BoxFit.cover,
+                placeholder: (c, u) => Container(color: Colors.grey[900]),
+                errorWidget: (c, u, e) => Container(
+                  color: Colors.grey[900],
+                  child: const Icon(Icons.broken_image, color: Colors.grey),
+                ),
+              ),
+            ),
+
+            // 2. Dark gradient overlay for text readability
+            IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.85),
+                    ],
+                    stops: const [0.55, 1.0],
+                  ),
+                ),
+              ),
+            ),
+
+            // 3. Badges and Title
             Positioned(
-              bottom: 20,
-              left: 15,
-              right: 15,
-              child: Opacity(
-                opacity: scaleValue > 0.8 ? 1.0 : 0.0,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item['title'],
-                      style: GoogleFonts.outfit(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis ),
-                    const SizedBox(height: 5),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4 ),
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        borderRadius: BorderRadius.circular(8) ),
-                      child: Text(
-                        item['status'].toString().toUpperCase(),
-                        style: const TextStyle(
-                          color: Colors.black,
+              bottom: 16,
+              left: 14,
+              right: 14,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: scaleValue > 0.8 ? 1.0 : 0.0,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Title
+                      Text(
+                        item['title'] ?? '',
+                        style: GoogleFonts.outfit(
+                          fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          fontSize: 10 ) ) ),
-                  ] ) ) ),
-          ] ) ) );
+                          color: Colors.white,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 6),
+                      // Status badge row
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              (item['status'] ?? 'NOW SHOWING').toString().toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.black,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -1704,7 +2456,9 @@ class _HorizontalEventCard extends StatelessWidget {
       messenger.showSnackBar(
         const SnackBar(
           content: Text('Could not open Shreyas Events website'),
-          backgroundColor: Colors.red ) );
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -1722,8 +2476,10 @@ class _HorizontalEventCard extends StatelessWidget {
               color: color.withValues(alpha: 0.35),
               blurRadius: 24,
               spreadRadius: -2,
-              offset: const Offset(0, 12) ),
-          ] ),
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(28),
           child: Stack(
@@ -1732,13 +2488,16 @@ class _HorizontalEventCard extends StatelessWidget {
               Positioned.fill(
                 child: CachedNetworkImage(
                   imageUrl: imageUrl,
-                  fit: BoxFit.cover,  
+                  fit: BoxFit.cover,
                   placeholder: (context, url) => Container(
                     color: const Color(0xFF12121A),
                     child: const Center(
                       child: CircularProgressIndicator(
                         color: Color(0xFF00F0FF),
-                        strokeWidth: 2 ) ) ),
+                        strokeWidth: 2,
+                      ),
+                    ),
+                  ),
                   errorWidget: (context, url, error) {
                     debugPrint('Event image error: $error');
                     return Container(
@@ -1746,8 +2505,12 @@ class _HorizontalEventCard extends StatelessWidget {
                       child: Icon(
                         Icons.event,
                         color: color.withValues(alpha: 0.3),
-                        size: 60 ) );
-                  } ) ),
+                        size: 60,
+                      ),
+                    );
+                  },
+                ),
+              ),
 
               // 2. GRADIENT OVERLAY FOR TEXT READABILITY
               Positioned.fill(
@@ -1761,7 +2524,11 @@ class _HorizontalEventCard extends StatelessWidget {
                         Colors.black.withValues(alpha: 0.7),
                         Colors.black.withValues(alpha: 0.95),
                       ],
-                      stops: const [0.0, 0.5, 1.0] ) ) ) ),
+                      stops: const [0.0, 0.5, 1.0],
+                    ),
+                  ),
+                ),
+              ),
 
               // 3. GRADIENT BORDER
               Positioned.fill(
@@ -1770,56 +2537,68 @@ class _HorizontalEventCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(28),
                     border: Border.all(
                       width: 2,
-                      color: color.withValues(alpha: 0.4) ) ) ) ),
+                      color: color.withValues(alpha: 0.4),
+                    ),
+                  ),
+                ),
+              ),
 
-              // 4. ANIMATED LIVE BADGE
+              // 4. LIVE BADGE
               Positioned(
                 top: 16,
                 right: 16,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6 ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: color.withValues(alpha: 0.7),
-                          width: 1.5 ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.5),
-                            blurRadius: 12,
-                            spreadRadius: 2 ),
-                        ] ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: color.withValues(alpha: 0.7),
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.5),
+                        blurRadius: 12,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
                               color: color,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: color,
-                                  blurRadius: 6,
-                                  spreadRadius: 2 ),
-                              ] ) ),
-                          const SizedBox(width: 6),
-                          Text(
-                            "LIVE",
-                            style: GoogleFonts.outfit(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.2 ) ),
-                        ] ) ) ) ) ),
+                              blurRadius: 6,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        "LIVE",
+                        style: GoogleFonts.outfit(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
 
               // 5. CONTENT AT BOTTOM
               Positioned(
@@ -1839,7 +2618,9 @@ class _HorizontalEventCard extends StatelessWidget {
                           color: color,
                           fontSize: 11,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5 ) ),
+                          letterSpacing: 1.5,
+                        ),
+                      ),
                       const SizedBox(height: 6),
 
                       // Event Title
@@ -1849,9 +2630,11 @@ class _HorizontalEventCard extends StatelessWidget {
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
-                          height: 1.2 ),
+                          height: 1.2,
+                        ),
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       const SizedBox(height: 8),
 
                       // Date/Location with Icon
@@ -1860,7 +2643,8 @@ class _HorizontalEventCard extends StatelessWidget {
                           Icon(
                             Icons.calendar_today,
                             size: 13,
-                            color: Colors.white.withValues(alpha: 0.7) ),
+                            color: Colors.white.withValues(alpha: 0.7),
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -1868,64 +2652,84 @@ class _HorizontalEventCard extends StatelessWidget {
                               style: GoogleFonts.outfit(
                                 color: Colors.white.withValues(alpha: 0.8),
                                 fontSize: 12,
-                                fontWeight: FontWeight.w500 ),
+                                fontWeight: FontWeight.w500,
+                              ),
                               maxLines: 1,
-                              overflow: TextOverflow.ellipsis ) ),
-                        ] ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 14),
 
                       // BOOK NOW BUTTON
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                          child: Container(
-                            height: 44,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  color.withValues(alpha: 0.8),
-                                  color.withValues(alpha: 0.6),
-                                ] ),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: color.withValues(alpha: 0.5),
-                                width: 1.5 ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: color.withValues(alpha: 0.4),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4) ),
-                              ] ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: () => _launchShreyasEvents(context),
-                                borderRadius: BorderRadius.circular(16),
-                                child: Center(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(
-                                        Icons.confirmation_number_rounded,
-                                        color: Colors.white,
-                                        size: 18 ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        'BOOK NOW',
-                                        style: GoogleFonts.outfit(
-                                          color: Colors.white,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 1.2 ) ),
-                                      const SizedBox(width: 4),
-                                      const Icon(
-                                        Icons.arrow_forward,
-                                        color: Colors.white,
-                                        size: 16 ),
-                                    ] ) ) ) ) ) ) ),
-                    ] ) ) ),
-            ] ) ) ) );
+                      Container(
+                        height: 44,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              color.withValues(alpha: 0.8),
+                              color.withValues(alpha: 0.6),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: color.withValues(alpha: 0.5),
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: color.withValues(alpha: 0.4),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () => _launchShreyasEvents(context),
+                            borderRadius: BorderRadius.circular(16),
+                            child: Center(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.confirmation_number_rounded,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'BOOK NOW',
+                                    style: GoogleFonts.outfit(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.arrow_forward,
+                                    color: Colors.white,
+                                    size: 16,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1946,141 +2750,226 @@ class _LiveStreamCard extends StatelessWidget {
                 streamId: stream['id'],
                 title: stream['title'],
                 host: stream['host'],
-                hostAvatar: stream['hostAvatar'] ) ) );
+                hostAvatar: stream['hostAvatar'],
+              ),
+            ),
+          );
         } else {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => LiveVideoPlayerScreen(stream: stream) ) );
+              builder: (context) => LiveVideoPlayerScreen(stream: stream),
+            ),
+          );
         }
       },
       child: Container(
         width: 280,
-      margin: const EdgeInsets.only(right: 20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        color: const Color(0xFF1A1A24),
-        border: Border.all(
-          color: const Color(0xFFFF0055).withValues(alpha: 0.3),
-          width: 1 ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFF0055).withValues(alpha: 0.1),
-            blurRadius: 15,
-            spreadRadius: 2 ),
-        ] ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Thumbnail with LIVE and Viewers badges
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                child: CachedNetworkImage(
-                  imageUrl: stream['thumbnailUrl'],
-                  height: 150,
-                  width: double.infinity,
-                  fit: BoxFit.cover, 
-                  placeholder: (c, u) => Container(height: 150, color: Colors.grey[900]),
-                  errorWidget: (c, u, e) => Container(height: 150, color: Colors.grey[900]) ) ),
-              // Play button overlay
-              Positioned.fill(
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.6),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 2) ),
-                    child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 30) ) ) ),
-              // LIVE Badge
-              Positioned(
-                top: 10,
-                left: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFF0055),
-                    borderRadius: BorderRadius.circular(6) ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.sensors, color: Colors.white, size: 12),
-                      SizedBox(width: 4),
-                      Text(
-                        "LIVE",
-                        style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold) ),
-                    ] ) ) ),
-              // Viewers Badge
-              Positioned(
-                bottom: 10,
-                left: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(6) ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.visibility, color: Colors.white70, size: 12),
-                      const SizedBox(width: 4),
-                      Text(
-                        stream['viewers'],
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold) ),
-                    ] ) ) ),
-            ] ),
-          
-          // Info Section
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        margin: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: const Color(0xFF1A1A24),
+          border: Border.all(
+            color: const Color(0xFFFF0055).withValues(alpha: 0.3),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFF0055).withValues(alpha: 0.1),
+              blurRadius: 15,
+              spreadRadius: 2,
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Thumbnail with LIVE and Viewers badges
+            Stack(
               children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundImage: CachedNetworkImageProvider(stream['hostAvatar']),
-                  backgroundColor: Colors.grey[800] ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        stream['title'],
-                        style: GoogleFonts.outfit(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis ),
-                      const SizedBox(height: 4),
-                      Text(
-                        stream['host'],
-                        style: GoogleFonts.outfit(
-                          color: Colors.white54,
-                          fontSize: 12 ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          const Icon(Icons.thumb_up_alt_rounded, color: Color(0xFFFF4D8B), size: 12),
-                          const SizedBox(width: 4),
-                          Text(
-                            stream['likes'],
-                            style: GoogleFonts.sourceCodePro(color: Colors.white70, fontSize: 11) ),
-                          const SizedBox(width: 12),
-                          const Icon(Icons.chat_bubble_rounded, color: Color(0xFF00F0FF), size: 12),
-                          const SizedBox(width: 4),
-                          Text(
-                            stream['comments'],
-                            style: GoogleFonts.sourceCodePro(color: Colors.white70, fontSize: 11) ),
-                        ] ),
-                    ] ) ),
-              ] ) ),
-        ] ) ) );
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(20),
+                  ),
+                  child: CachedNetworkImage(
+                    imageUrl: stream['thumbnailUrl'],
+                    height: 150,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    placeholder: (c, u) =>
+                        Container(height: 150, color: Colors.grey[900]),
+                    errorWidget: (c, u, e) =>
+                        Container(height: 150, color: Colors.grey[900]),
+                  ),
+                ),
+                // Play button overlay
+                Positioned.fill(
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          width: 2,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                    ),
+                  ),
+                ),
+                // LIVE Badge
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF0055),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.sensors, color: Colors.white, size: 12),
+                        SizedBox(width: 4),
+                        Text(
+                          "LIVE",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // Viewers Badge
+                Positioned(
+                  bottom: 10,
+                  left: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.visibility,
+                          color: Colors.white70,
+                          size: 12,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          stream['viewers'],
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // Info Section
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundImage: CachedNetworkImageProvider(
+                      stream['hostAvatar'],
+                    ),
+                    backgroundColor: Colors.grey[800],
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          stream['title'],
+                          style: GoogleFonts.outfit(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          stream['host'],
+                          style: GoogleFonts.outfit(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.thumb_up_alt_rounded,
+                              color: Color(0xFFFF4D8B),
+                              size: 12,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              stream['likes'],
+                              style: GoogleFonts.sourceCodePro(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Icon(
+                              Icons.chat_bubble_rounded,
+                              color: Color(0xFF00F0FF),
+                              size: 12,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              stream['comments'],
+                              style: GoogleFonts.sourceCodePro(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -2212,15 +3101,21 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
   Future<void> _logout(BuildContext context) async {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    await HttpCacheService.clearCache();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
-    navigator.popUntil((route) => route.isFirst);
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
     messenger.showSnackBar(
       SnackBar(
         content: Text('Logged out successfully', style: GoogleFonts.outfit()),
         backgroundColor: const Color(0xFFFF0055),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)) ) );
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
   }
 
   // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Navigate helpers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -2235,7 +3130,8 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => sheet );
+      builder: (_) => sheet,
+    );
   }
 
   void _comingSoon(BuildContext ctx) => ScaffoldMessenger.of(ctx).showSnackBar(
@@ -2243,7 +3139,9 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
       content: Text('Coming soon!', style: GoogleFonts.outfit()),
       backgroundColor: const Color(0xFF1A1A2E),
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)) ) );
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  );
 
   void _confirmDelete(BuildContext ctx) => showDialog(
     context: ctx,
@@ -2254,23 +3152,31 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
         'Delete Account',
         style: GoogleFonts.outfit(
           color: Colors.white,
-          fontWeight: FontWeight.bold ) ),
+          fontWeight: FontWeight.bold,
+        ),
+      ),
       content: Text(
         'This action is irreversible. All your posts, reviews and data will be permanently deleted.',
-        style: GoogleFonts.outfit(color: Colors.white60, fontSize: 14) ),
+        style: GoogleFonts.outfit(color: Colors.white60, fontSize: 14),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
           child: Text(
             'Cancel',
-            style: GoogleFonts.outfit(color: Colors.white54) ) ),
+            style: GoogleFonts.outfit(color: Colors.white54),
+          ),
+        ),
         TextButton(
           onPressed: () {
             Navigator.pop(ctx);
             _comingSoon(ctx);
           },
-          child: Text('Delete', style: GoogleFonts.outfit(color: Colors.red)) ),
-      ] ) );
+          child: Text('Delete', style: GoogleFonts.outfit(color: Colors.red)),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -2278,34 +3184,44 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
       _DrawerItem(
         icon: Icons.person_rounded,
         label: 'Profile',
-        gradient: [const Color(0xFF00F0FF), const Color(0xFF0055FF)],
+        gradient: [CineColors.accentIce, const Color(0xFF006EFF)],
         onTap: () => _go(
           context,
           Scaffold(
-            backgroundColor: const Color(0xFF050510),
+            backgroundColor: CineColors.bgVoid,
             appBar: AppBar(
               backgroundColor: Colors.transparent,
               iconTheme: const IconThemeData(color: Colors.white),
-              title: Text(
-                'PROFILE',
-                style: GoogleFonts.outfit(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold ) ) ),
-            body: const ProfileScreen() ) ) ),
+              title: Text('PROFILE', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+            body: const ProfileScreen(),
+          ),
+        ),
+      ),
       _DrawerItem(
         icon: Icons.smart_toy_rounded,
         label: 'Guess the Movie',
-        gradient: [const Color(0xFFFFD700), const Color(0xFFFF8C00)],
+        gradient: [CineColors.accentStar, CineColors.accentEmber],
         onTap: () => _go(
           context,
-          Scaffold(
-            backgroundColor: const Color(0xFF050510),
-            body: const GuessMovieGameScreen() ) ) ),
+          Scaffold(backgroundColor: CineColors.bgVoid, body: const GuessMovieGameScreen()),
+        ),
+      ),
       _DrawerItem(
-        icon: Icons.bar_chart_rounded,
+        icon: Icons.donut_large_rounded,
         label: 'Statistics',
-        gradient: [const Color(0xFF00C896), const Color(0xFF00F0FF)],
-        onTap: () => _showSheet(context, const AnalyticsSheet()) ),
+        gradient: [CineColors.accentNebula, CineColors.accentIce],
+        onTap: () => _showSheet(context, const AnalyticsSheet()),
+      ),
+      _DrawerItem(
+        icon: Icons.rate_review_rounded,
+        label: 'Write a Review',
+        gradient: [CineColors.accentEmber, CineColors.accentCoral],
+        onTap: () => _go(
+          context,
+          const AddReviewScreen(),
+        ),
+      ),
       _DrawerItem(
         icon: Icons.manage_accounts_rounded,
         label: 'Account',
@@ -2318,21 +3234,30 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
               const SimplePage(
                 title: 'Personal Info',
                 content:
-                    'Update your email, phone number, and personal details.' ) ) ),
+                    'Update your email, phone number, and personal details.',
+              ),
+            ),
+          ),
           _DrawerSubItem(
             label: 'Password & Security',
-            onTap: () => _go(context, const AccountSecuritySettingsScreen()) ),
+            onTap: () => _go(context, const AccountSecuritySettingsScreen()),
+          ),
           _DrawerSubItem(
             label: 'Verification Request',
             onTap: () => _go(
               context,
               const SimplePage(
                 title: 'Verification',
-                content: 'Apply for the coveted Platinum verification badge.' ) ) ),
+                content: 'Apply for the coveted Platinum verification badge.',
+              ),
+            ),
+          ),
           _DrawerSubItem(
             label: 'Deactivation & Deletion',
-            onTap: () => _confirmDelete(context) ),
-        ] ),
+            onTap: () => _confirmDelete(context),
+          ),
+        ],
+      ),
       _DrawerItem(
         icon: Icons.shield_rounded,
         label: 'Privacy & Safety',
@@ -2340,17 +3265,22 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
         children: [
           _DrawerSubItem(
             label: 'Private Account',
-            onTap: () => _go(context, const PrivacySafetySettingsScreen()) ),
+            onTap: () => _go(context, const PrivacySafetySettingsScreen()),
+          ),
           _DrawerSubItem(
             label: 'Blocked Users',
-            onTap: () => _go(context, const PrivacySafetySettingsScreen()) ),
+            onTap: () => _go(context, const PrivacySafetySettingsScreen()),
+          ),
           _DrawerSubItem(
             label: 'Story Privacy',
-            onTap: () => _go(context, const PrivacySafetySettingsScreen()) ),
+            onTap: () => _go(context, const PrivacySafetySettingsScreen()),
+          ),
           _DrawerSubItem(
             label: 'Mentions & Tags',
-            onTap: () => _go(context, const PrivacySafetySettingsScreen()) ),
-        ] ),
+            onTap: () => _go(context, const PrivacySafetySettingsScreen()),
+          ),
+        ],
+      ),
       _DrawerItem(
         icon: Icons.notifications_rounded,
         label: 'Notifications',
@@ -2358,14 +3288,18 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
         children: [
           _DrawerSubItem(
             label: 'Push Notifications',
-            onTap: () => _go(context, const NotificationSettingsScreen()) ),
+            onTap: () => _go(context, const NotificationSettingsScreen()),
+          ),
           _DrawerSubItem(
             label: 'Email Notifications',
-            onTap: () => _go(context, const NotificationSettingsScreen()) ),
+            onTap: () => _go(context, const NotificationSettingsScreen()),
+          ),
           _DrawerSubItem(
             label: 'Quiet Mode',
-            onTap: () => _go(context, const NotificationSettingsScreen()) ),
-        ] ),
+            onTap: () => _go(context, const NotificationSettingsScreen()),
+          ),
+        ],
+      ),
       _DrawerItem(
         icon: Icons.display_settings_rounded,
         label: 'Content & Display',
@@ -2373,14 +3307,18 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
         children: [
           _DrawerSubItem(
             label: 'Theme, Auto-play & Display',
-            onTap: () => _go(context, const ContentDisplaySettingsScreen()) ),
+            onTap: () => _go(context, const ContentDisplaySettingsScreen()),
+          ),
           _DrawerSubItem(
             label: 'Data Saver',
-            onTap: () => _go(context, const ContentDisplaySettingsScreen()) ),
+            onTap: () => _go(context, const ContentDisplaySettingsScreen()),
+          ),
           _DrawerSubItem(
             label: 'Language',
-            onTap: () => _go(context, const ContentDisplaySettingsScreen()) ),
-        ] ),
+            onTap: () => _go(context, const ContentDisplaySettingsScreen()),
+          ),
+        ],
+      ),
       _DrawerItem(
         icon: Icons.help_rounded,
         label: 'Help & About',
@@ -2392,7 +3330,10 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
               context,
               const SimplePage(
                 title: 'Help Center',
-                content: 'Need assistance? Email support@cinesocial.com.' ) ) ),
+                content: 'Need assistance? Email support@cinesocial.com.',
+              ),
+            ),
+          ),
           _DrawerSubItem(
             label: 'Report a Problem',
             onTap: () => _go(
@@ -2400,7 +3341,10 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
               const SimplePage(
                 title: 'Report Problem',
                 content:
-                    'Shake your phone to report a bug, or contact us directly.' ) ) ),
+                    'Shake your phone to report a bug, or contact us directly.',
+              ),
+            ),
+          ),
           _DrawerSubItem(
             label: 'Terms of Service',
             onTap: () => _go(
@@ -2408,7 +3352,10 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
               const SimplePage(
                 title: 'Terms of Service',
                 content:
-                    'By using CineSocial, you agree to our community guidelines.' ) ) ),
+                    'By using CineSocial, you agree to our community guidelines.',
+              ),
+            ),
+          ),
           _DrawerSubItem(
             label: 'Privacy Policy',
             onTap: () => _go(
@@ -2416,55 +3363,87 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
               const SimplePage(
                 title: 'Privacy Policy',
                 content:
-                    'We protect your data and never sell it to third parties.' ) ) ),
-        ] ),
+                    'We protect your data and never sell it to third parties.',
+              ),
+            ),
+          ),
+        ],
+      ),
     ];
 
     return Drawer(
       backgroundColor: Colors.transparent,
-      width: 290,
+      width: 300,
       child: Container(
-        decoration: const BoxDecoration(color: Color(0xFF0A0A14)),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              CineColors.bgDepth,
+              CineColors.bgVoid,
+            ],
+          ),
+          border: Border(
+            right: BorderSide(color: CineColors.accentNebula.withValues(alpha: 0.15), width: 1),
+          ),
+        ),
         child: Column(
           children: [
             _buildHeader(context),
             Container(
               height: 1,
+              margin: const EdgeInsets.symmetric(horizontal: 0),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
                     Colors.transparent,
-                    Color(0xFF00F0FF),
+                    CineColors.accentEmber,
+                    CineColors.accentNebula,
                     Colors.transparent,
-                  ] ) ) ),
+                  ],
+                ),
+              ),
+            ),
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                 itemCount: menuItems.length,
-                itemBuilder: (ctx, i) => _buildMenuTile(ctx, menuItems[i]) ) ),
+                itemBuilder: (ctx, i) => _buildMenuTile(ctx, menuItems[i]),
+              ),
+            ),
             // Logout button
             Container(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 gradient: LinearGradient(
                   colors: [
-                    const Color(0xFFFF0055).withValues(alpha: 0.13),
-                    const Color(0xFFFF0055).withValues(alpha: 0.06),
-                  ] ),
+                    CineColors.accentCoral.withValues(alpha: 0.15),
+                    CineColors.accentCoral.withValues(alpha: 0.05),
+                  ],
+                ),
                 border: Border.all(
-                  color: const Color(0xFFFF0055).withValues(alpha: 0.35),
-                  width: 1 ) ),
+                  color: CineColors.accentCoral.withValues(alpha: 0.4),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: CineColors.accentCoral.withValues(alpha: 0.12),
+                    blurRadius: 16,
+                    spreadRadius: -2,
+                  ),
+                ],
+              ),
               child: Material(
                 color: Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   onTap: () => _logout(context),
+                  splashColor: CineColors.accentCoral.withValues(alpha: 0.15),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 14 ),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                     child: Row(
                       children: [
                         Container(
@@ -2472,25 +3451,28 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
                           height: 36,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(
-                              0xFFFF0055 ).withValues(alpha: 0.15) ),
-                          child: const Icon(
-                            Icons.logout_rounded,
-                            color: Color(0xFFFF0055),
-                            size: 18 ) ),
+                            color: CineColors.accentCoral.withValues(alpha: 0.12),
+                            border: Border.all(color: CineColors.accentCoral.withValues(alpha: 0.3), width: 1),
+                          ),
+                          child: const Icon(Icons.logout_rounded, color: CineColors.accentCoral, size: 18),
+                        ),
                         const SizedBox(width: 14),
                         Text(
                           'Log Out',
                           style: GoogleFonts.outfit(
-                            color: const Color(0xFFFF0055),
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15 ) ),
+                            color: CineColors.accentCoral,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
                         const Spacer(),
-                        const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          color: Color(0xFFFF0055),
-                          size: 14 ),
-                      ] ) ) ) ) ),
+                        const Icon(Icons.arrow_forward_ios_rounded, color: CineColors.accentCoral, size: 14),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
@@ -2498,57 +3480,82 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
                 style: GoogleFonts.outfit(
                   color: Colors.white24,
                   fontSize: 11,
-                  letterSpacing: 1 ) ) ),
-          ] ) ) );
+                  letterSpacing: 1,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildHeader(BuildContext context) {
     final imageProvider = CacheUtility.getAvatarProvider(
-      _avatarUrl.isNotEmpty ? _avatarUrl : null );
+      _avatarUrl.isNotEmpty ? _avatarUrl : null,
+    );
 
     return GestureDetector(
       onTap: () => _go(
         context,
         Scaffold(
-          backgroundColor: const Color(0xFF050510),
+          backgroundColor: CineColors.bgVoid,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             iconTheme: const IconThemeData(color: Colors.white),
-            title: Text(
-              'PROFILE',
-              style: GoogleFonts.outfit(
-                color: Colors.white,
-                fontWeight: FontWeight.bold ) ) ),
-          body: const ProfileScreen() ) ),
+            title: Text('PROFILE', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+          body: const ProfileScreen(),
+        ),
+      ),
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.only(
           top: MediaQuery.of(context).padding.top + 24,
-          left: 24,
-          right: 24,
-          bottom: 24 ),
-        decoration: const BoxDecoration(
+          left: 22,
+          right: 22,
+          bottom: 22,
+        ),
+        decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF1A0035), Color(0xFF000D2E)],
+            colors: [
+              CineColors.accentNebula.withValues(alpha: 0.25),
+              CineColors.bgDepth,
+            ],
             begin: Alignment.topLeft,
-            end: Alignment.bottomRight ) ),
+            end: Alignment.bottomRight,
+          ),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Brand pill
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF00F0FF), Color(0xFFFF0055)] ) ),
+                  colors: [CineColors.accentEmber, CineColors.accentNebula],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: CineColors.accentNebula.withValues(alpha: 0.35),
+                    blurRadius: 12,
+                  ),
+                ],
+              ),
               child: Text(
                 'CINESOCIAL',
                 style: GoogleFonts.outfit(
                   color: Colors.white,
                   fontSize: 10,
                   fontWeight: FontWeight.w900,
-                  letterSpacing: 2 ) ) ),
+                  letterSpacing: 2,
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
 
             // Avatar with glow
@@ -2556,25 +3563,30 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
               alignment: Alignment.center,
               children: [
                 Container(
-                  width: 82,
-                  height: 82,
+                  width: 84,
+                  height: 84,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF00F0FF).withValues(alpha: 0.45),
-                        blurRadius: 22,
-                        spreadRadius: 4 ),
-                    ] ) ),
+                        color: CineColors.accentNebula.withValues(alpha: 0.5),
+                        blurRadius: 24,
+                        spreadRadius: 4,
+                      ),
+                    ],
+                  ),
+                ),
                 Container(
-                  width: 78,
-                  height: 78,
+                  width: 80,
+                  height: 80,
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
-                      colors: [Color(0xFF00F0FF), Color(0xFFFF0055)],
+                      colors: [CineColors.accentEmber, CineColors.accentNebula, CineColors.accentIce],
                       begin: Alignment.topLeft,
-                      end: Alignment.bottomRight ) ),
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
                   padding: const EdgeInsets.all(3),
                   child: ClipOval(
                     child: Image(
@@ -2582,7 +3594,11 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => CachedNetworkImage(
                         imageUrl: 'https://i.pravatar.cc/150?img=12',
-                        fit: BoxFit.cover ) ) ) ),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ),
                 Positioned(
                   right: 0,
                   bottom: 0,
@@ -2591,11 +3607,21 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
                     height: 16,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF00C896),
-                      border: Border.all(
-                        color: const Color(0xFF0A0A14),
-                        width: 2.5 ) ) ) ),
-              ] ),
+                      gradient: const LinearGradient(
+                        colors: [CineColors.accentIce, CineColors.accentNebula],
+                      ),
+                      border: Border.all(color: CineColors.bgDepth, width: 2.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: CineColors.accentIce.withValues(alpha: 0.5),
+                          blurRadius: 6,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 14),
 
             // Name + verified
@@ -2606,60 +3632,81 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
                     _name.isEmpty ? 'Loading...' : _name,
                     style: GoogleFonts.outfit(
                       fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white ),
-                    overflow: TextOverflow.ellipsis ) ),
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 if (_isVerified)
-                  const Padding(
-                    padding: EdgeInsets.only(left: 6),
-                    child: Icon(
-                      Icons.verified_rounded,
-                      color: Color(0xFF00F0FF),
-                      size: 18 ) ),
-              ] ),
-            const SizedBox(height: 2),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: CineColors.accentIce.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.verified_rounded, color: CineColors.accentIce, size: 14),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
             Text(
               _handle,
               style: GoogleFonts.outfit(
-                color: Colors.white38,
+                color: CineColors.textMuted,
                 fontSize: 12,
-                fontWeight: FontWeight.w500 ) ),
-            const SizedBox(height: 8),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 10),
 
             // Level badge
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3 ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFFFD700), Color(0xFFFF8C00)] ) ),
+                      colors: [CineColors.accentStar, CineColors.accentEmber],
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: CineColors.accentStar.withValues(alpha: 0.4),
+                        blurRadius: 10,
+                      ),
+                    ],
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.star_rounded,
-                        color: Colors.white,
-                        size: 11 ),
-                      const SizedBox(width: 3),
+                      const Icon(Icons.star_rounded, color: Colors.white, size: 11),
+                      const SizedBox(width: 4),
                       Text(
                         'PLATINUM',
                         style: GoogleFonts.outfit(
                           color: Colors.white,
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1 ) ),
-                    ] ) ),
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'CineCinephile',
                   style: GoogleFonts.outfit(
-                    color: Colors.white54,
-                    fontSize: 12 ) ),
-              ] ),
+                    color: CineColors.textMuted,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
 
             // Stats
@@ -2672,8 +3719,12 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
                       _statChip(_bookmarksCount.toString(), 'Saved'),
                       const SizedBox(width: 16),
                       _statChip(_followingCount.toString(), 'Following'),
-                    ] ),
-          ] ) ) );
+                    ],
+                  ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _statChip(String value, String label) => Column(
@@ -2681,34 +3732,26 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
     children: [
       Text(
         value,
-        style: GoogleFonts.outfit(
-          color: Colors.white,
-          fontSize: 16,
-          fontWeight: FontWeight.bold ) ),
+        style: GoogleFonts.outfit(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+      ),
       Text(
         label,
-        style: GoogleFonts.outfit(color: Colors.white38, fontSize: 10) ),
-    ] );
+        style: GoogleFonts.outfit(color: CineColors.textMuted, fontSize: 10),
+      ),
+    ],
+  );
 
   Widget _shimmerChip() => Padding(
     padding: const EdgeInsets.only(right: 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 28,
-          height: 16,
-          decoration: BoxDecoration(
-            color: Colors.white12,
-            borderRadius: BorderRadius.circular(4) ) ),
+        Container(width: 28, height: 16, decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(4))),
         const SizedBox(height: 4),
-        Container(
-          width: 40,
-          height: 10,
-          decoration: BoxDecoration(
-            color: Colors.white12,
-            borderRadius: BorderRadius.circular(4) ) ),
-      ] ) );
+        Container(width: 40, height: 10, decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(4))),
+      ],
+    ),
+  );
 
   Widget _buildMenuTile(BuildContext ctx, _DrawerItem item) {
     final bool hasChildren = item.children != null && item.children!.isNotEmpty;
@@ -2723,47 +3766,53 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
             gradient: LinearGradient(
               colors: item.gradient,
               begin: Alignment.topLeft,
-              end: Alignment.bottomRight ),
+              end: Alignment.bottomRight,
+            ),
             boxShadow: [
               BoxShadow(
-                color: item.gradient.first.withValues(alpha: 0.35),
-                blurRadius: 10,
-                offset: const Offset(0, 3) ),
-            ] ),
-          child: Icon(item.icon, color: Colors.white, size: 20) ),
+                color: item.gradient.first.withValues(alpha: 0.4),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Icon(item.icon, color: Colors.white, size: 20),
+        ),
         const SizedBox(width: 14),
         Expanded(
           child: Text(
             item.label,
             style: GoogleFonts.outfit(
               color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w500 ) ) ),
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
         if (!hasChildren)
-          const Icon(
-            Icons.chevron_right_rounded,
-            color: Colors.white24,
-            size: 20 ),
-      ] );
+          Icon(Icons.chevron_right_rounded, color: CineColors.textDim, size: 20),
+      ],
+    );
 
     if (hasChildren) {
       return Container(
         margin: const EdgeInsets.only(bottom: 6),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          color: Colors.white.withValues(alpha: 0.04) ),
+          borderRadius: BorderRadius.circular(16),
+          color: CineColors.glassFill,
+          border: Border.all(color: CineColors.glassBorder, width: 1),
+        ),
         child: Theme(
           data: Theme.of(context).copyWith(
             dividerColor: Colors.transparent,
             splashColor: item.gradient.first.withValues(alpha: 0.15),
-            highlightColor: item.gradient.first.withValues(alpha: 0.08) ),
+            highlightColor: item.gradient.first.withValues(alpha: 0.08),
+          ),
           child: ExpansionTile(
-            tilePadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 4 ),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             childrenPadding: const EdgeInsets.only(bottom: 8),
             iconColor: Colors.white,
-            collapsedIconColor: Colors.white24,
+            collapsedIconColor: CineColors.textMuted,
             title: headerChild,
             children: item.children!.map((subItem) {
               return Material(
@@ -2772,51 +3821,62 @@ class _SideMenuDrawerState extends State<SideMenuDrawer> {
                   onTap: subItem.onTap,
                   splashColor: item.gradient.first.withValues(alpha: 0.15),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12 ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                     decoration: BoxDecoration(
                       border: Border(
                         left: BorderSide(
-                          color: item.gradient.first.withValues(alpha: 0.5),
-                          width: 2 ) ) ),
-                    margin: const EdgeInsets.only(
-                      left: 34,
-                      right: 14,
-                      bottom: 4 ),
+                          color: item.gradient.first.withValues(alpha: 0.6),
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    margin: const EdgeInsets.only(left: 34, right: 14, bottom: 4),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
                             subItem.label,
                             style: GoogleFonts.outfit(
-                              color: Colors.white.withValues(alpha: 0.8),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w400 ) ) ),
-                        const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          color: Colors.white24,
-                          size: 12 ),
-                      ] ) ) ) );
-            }).toList() ) ) );
+                              color: CineColors.textSecondary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                        Icon(Icons.arrow_forward_ios_rounded, color: CineColors.textDim, size: 11),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      );
     }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: Colors.white.withValues(alpha: 0.04) ),
+        borderRadius: BorderRadius.circular(16),
+        color: CineColors.glassFill,
+        border: Border.all(color: CineColors.glassBorder, width: 1),
+      ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           onTap: item.onTap,
           splashColor: item.gradient.first.withValues(alpha: 0.15),
           highlightColor: item.gradient.first.withValues(alpha: 0.08),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: headerChild ) ) ) );
+            child: headerChild,
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -2869,8 +3929,11 @@ class _SettingsPageState extends State<_SettingsPage> {
           style: GoogleFonts.outfit(
             color: Colors.white,
             fontWeight: FontWeight.bold,
-            letterSpacing: 1.5 ) ),
-        centerTitle: true ),
+            letterSpacing: 1.5,
+          ),
+        ),
+        centerTitle: true,
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -2881,22 +3944,27 @@ class _SettingsPageState extends State<_SettingsPage> {
             label: 'Push Notifications',
             sublabel: 'Alerts for likes, comments & more',
             value: _notificationsOn,
-            onChanged: (v) => setState(() => _notificationsOn = v) ),
+            onChanged: (v) => setState(() => _notificationsOn = v),
+          ),
           _toggleTile(
             icon: Icons.dark_mode_rounded,
             iconColor: const Color(0xFF9D00FF),
             label: 'Dark Mode',
             sublabel: 'Switch between light and dark themes',
             value: _darkMode,
-            onChanged: (v) => setState(() => _darkMode = v) ),
+            onChanged: (v) => setState(() => _darkMode = v),
+          ),
           _toggleTile(
             icon: Icons.play_circle_rounded,
             iconColor: const Color(0xFF00C896),
             label: 'Auto-play Trailers',
             sublabel: 'Automatically play trailers in feed',
             value: _autoPlay,
-            onChanged: (v) => setState(() => _autoPlay = v) ),
-        ] ) );
+            onChanged: (v) => setState(() => _autoPlay = v),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _sectionLabel(String text) => Padding(
@@ -2907,7 +3975,10 @@ class _SettingsPageState extends State<_SettingsPage> {
         color: Colors.white38,
         fontSize: 11,
         fontWeight: FontWeight.w700,
-        letterSpacing: 1.5 ) ) );
+        letterSpacing: 1.5,
+      ),
+    ),
+  );
 
   Widget _toggleTile({
     required IconData icon,
@@ -2922,7 +3993,8 @@ class _SettingsPageState extends State<_SettingsPage> {
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(16),
       color: Colors.white.withValues(alpha: 0.05),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.08)) ),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+    ),
     child: Row(
       children: [
         Container(
@@ -2930,8 +4002,10 @@ class _SettingsPageState extends State<_SettingsPage> {
           height: 38,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            color: iconColor.withValues(alpha: 0.15) ),
-          child: Icon(icon, color: iconColor, size: 20) ),
+            color: iconColor.withValues(alpha: 0.15),
+          ),
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
@@ -2942,17 +4016,25 @@ class _SettingsPageState extends State<_SettingsPage> {
                 style: GoogleFonts.outfit(
                   color: Colors.white,
                   fontSize: 14,
-                  fontWeight: FontWeight.w500 ) ),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               Text(
                 sublabel,
-                style: GoogleFonts.outfit(color: Colors.white38, fontSize: 11) ),
-            ] ) ),
+                style: GoogleFonts.outfit(color: Colors.white38, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
         Switch.adaptive(
           value: value,
           onChanged: onChanged,
           activeThumbColor: const Color(0xFF00F0FF),
-          activeTrackColor: const Color(0xFF00F0FF).withValues(alpha: 0.3) ),
-      ] ) );
+          activeTrackColor: const Color(0xFF00F0FF).withValues(alpha: 0.3),
+        ),
+      ],
+    ),
+  );
 }
 
 // --- GENERIC SIMPLE PAGE ---
@@ -2976,14 +4058,18 @@ class SimplePage extends StatelessWidget {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context) ),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Text(
           title.toUpperCase(),
           style: GoogleFonts.outfit(
             color: Colors.white,
             fontWeight: FontWeight.bold,
-            letterSpacing: 1.5 ) ),
-        centerTitle: true ),
+            letterSpacing: 1.5,
+          ),
+        ),
+        centerTitle: true,
+      ),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(30.0),
@@ -2994,14 +4080,22 @@ class SimplePage extends StatelessWidget {
                 child: Icon(
                   Icons.settings_suggest_outlined, // Generic icon
                   size: 80,
-                  color: const Color(0xFF00F0FF).withValues(alpha: 0.5) ) ),
+                  color: const Color(0xFF00F0FF).withValues(alpha: 0.5),
+                ),
+              ),
               const SizedBox(height: 30),
               Text(
                 content,
                 style: GoogleFonts.outfit(
                   color: Colors.white70,
                   fontSize: 16,
-                  height: 1.5 ) ),
-            ] ) ) ) );
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../services/app_settings.dart';
-import '../theme_provider.dart';
+import 'package:flutter_application_1/services/app_settings.dart';
+import 'package:flutter_application_1/core/theme_provider.dart';
 import 'package:flutter_application_1/l10n/app_localizations.dart';
 
 // ─── MAIN SETTINGS INDEX ─────────────────────────────────────────────────────
@@ -11,17 +11,42 @@ class FullSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF050510),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: Text('SETTINGS', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
+        iconTheme: IconThemeData(color: CineTheme.textPrimary(context)),
+        title: Text(
+          'SETTINGS',
+          style: GoogleFonts.outfit(
+            color: CineTheme.textPrimary(context),
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.5,
+          ),
+        ),
         centerTitle: true,
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         children: [
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: ThemeController.themeNotifier,
+            builder: (context, currentMode, _) {
+              final isDark = currentMode == ThemeMode.dark;
+              return SettingsToggleTile(
+                icon: isDark ? Icons.dark_mode_rounded : Icons.wb_sunny_rounded,
+                iconColor: isDark ? const Color(0xFF9D00FF) : const Color(0xFFFFD700),
+                label: AppLocalizations.of(context).darkMode,
+                sublabel: AppLocalizations.of(context).darkModeDesc,
+                value: isDark,
+                onChanged: (v) {
+                  AppSettings.instance.setDarkMode(v);
+                  ThemeController.toggleTheme(v);
+                },
+              );
+            },
+          ),
+          const SizedBox(height: 14),
           _categoryCard(
             context,
             icon: Icons.display_settings_rounded,
@@ -73,8 +98,17 @@ class FullSettingsScreen extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: Colors.white.withValues(alpha: 0.04),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        color: CineTheme.settingsCategoryBg(context),
+        border: Border.all(color: CineTheme.settingsCategoryBorder(context)),
+        boxShadow: CineTheme.isDark(context)
+            ? []
+            : [
+                BoxShadow(
+                  color: const Color(0xFF7C5CFC).withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -114,7 +148,7 @@ class FullSettingsScreen extends StatelessWidget {
                       Text(
                         title,
                         style: GoogleFonts.outfit(
-                          color: Colors.white,
+                          color: CineTheme.textPrimary(context),
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
@@ -123,16 +157,16 @@ class FullSettingsScreen extends StatelessWidget {
                       Text(
                         subtitle,
                         style: GoogleFonts.outfit(
-                          color: Colors.white38,
+                          color: CineTheme.textMuted(context),
                           fontSize: 12,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_ios_rounded,
-                  color: Colors.white30,
+                  color: CineTheme.textDim(context),
                   size: 16,
                 ),
               ],
@@ -156,8 +190,17 @@ class SettingsCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        color: Colors.white.withValues(alpha: 0.05),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        color: CineTheme.settingsTileBg(context),
+        border: Border.all(color: CineTheme.settingsTileBorder(context)),
+        boxShadow: CineTheme.isDark(context)
+            ? []
+            : [
+                BoxShadow(
+                  color: const Color(0xFF7C5CFC).withValues(alpha: 0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
       ),
       child: child,
     );
@@ -176,7 +219,10 @@ class SettingsIconBox extends StatelessWidget {
       height: 38,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        color: color.withValues(alpha: 0.15),
+        color: color.withValues(alpha: CineTheme.isDark(context) ? 0.15 : 0.12),
+        border: CineTheme.isDark(context)
+            ? null
+            : Border.all(color: color.withValues(alpha: 0.2), width: 1),
       ),
       child: Icon(icon, color: color, size: 20),
     );
@@ -215,7 +261,7 @@ class SettingsToggleTile extends StatelessWidget {
                 Text(
                   label,
                   style: GoogleFonts.outfit(
-                    color: Colors.white,
+                    color: CineTheme.textPrimary(context),
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                   ),
@@ -223,7 +269,7 @@ class SettingsToggleTile extends StatelessWidget {
                 Text(
                   sublabel,
                   style: GoogleFonts.outfit(
-                    color: Colors.white38,
+                    color: CineTheme.textMuted(context),
                     fontSize: 11,
                   ),
                 ),
@@ -233,8 +279,6 @@ class SettingsToggleTile extends StatelessWidget {
           Switch.adaptive(
             value: value,
             onChanged: onChanged,
-            activeThumbColor: const Color(0xFF00F0FF),
-            activeTrackColor: const Color(0xFF00F0FF).withValues(alpha: 0.3),
           ),
         ],
       ),
@@ -274,7 +318,7 @@ class SettingsPickerTile extends StatelessWidget {
             child: Text(
               label,
               style: GoogleFonts.outfit(
-                color: Colors.white,
+                color: CineTheme.textPrimary(context),
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
@@ -283,14 +327,14 @@ class SettingsPickerTile extends StatelessWidget {
           DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: value,
-              dropdownColor: const Color(0xFF0F0F2A),
-              icon: const Icon(
+              dropdownColor: CineTheme.dropdownBg(context),
+              icon: Icon(
                 Icons.keyboard_arrow_down_rounded,
-                color: Colors.white38,
+                color: CineTheme.textMuted(context),
                 size: 18,
               ),
               style: GoogleFonts.outfit(
-                color: const Color(0xFF00F0FF),
+                color: const Color(0xFF7C5CFC),
                 fontSize: 13,
               ),
               items: List.generate(
@@ -300,7 +344,7 @@ class SettingsPickerTile extends StatelessWidget {
                   child: Text(
                     labels[i],
                     style: GoogleFonts.outfit(
-                      color: Colors.white,
+                      color: CineTheme.textPrimary(context),
                       fontSize: 13,
                     ),
                   ),
@@ -350,7 +394,7 @@ class SettingsNavTile extends StatelessWidget {
                   Text(
                     label,
                     style: GoogleFonts.outfit(
-                      color: Colors.white,
+                      color: CineTheme.textPrimary(context),
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
@@ -359,16 +403,16 @@ class SettingsNavTile extends StatelessWidget {
                     Text(
                       sublabel,
                       style: GoogleFonts.outfit(
-                        color: Colors.white38,
+                        color: CineTheme.textMuted(context),
                         fontSize: 11,
                       ),
                     ),
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
-              color: Colors.white24,
+              color: CineTheme.textDim(context),
               size: 20,
             ),
           ],
@@ -408,14 +452,18 @@ class _ContentDisplaySettingsScreenState extends State<ContentDisplaySettingsScr
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF050510),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: CineTheme.textPrimary(context)),
         title: Text(
           AppLocalizations.of(context).contentDisplay.toUpperCase(),
-          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+          style: GoogleFonts.outfit(
+            color: CineTheme.textPrimary(context),
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.2,
+          ),
         ),
         centerTitle: true,
       ),
@@ -493,14 +541,18 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF050510),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: CineTheme.textPrimary(context)),
         title: Text(
           AppLocalizations.of(context).notifications.toUpperCase(),
-          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+          style: GoogleFonts.outfit(
+            color: CineTheme.textPrimary(context),
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.2,
+          ),
         ),
         centerTitle: true,
       ),
@@ -544,7 +596,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(AppLocalizations.of(context).quietHours, style: GoogleFonts.outfit(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500)),
+    Text(AppLocalizations.of(context).quietHours, style: GoogleFonts.outfit(color: CineTheme.textMuted(context), fontSize: 13, fontWeight: FontWeight.w500)),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -573,9 +625,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         ),
         child: Column(
           children: [
-            Text(label, style: GoogleFonts.outfit(color: Colors.white38, fontSize: 10)),
+            Text(label, style: GoogleFonts.outfit(color: CineTheme.textMuted(context), fontSize: 10)),
             const SizedBox(height: 4),
-            Text(time.format(context), style: GoogleFonts.outfit(color: const Color(0xFF00F0FF), fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(time.format(context), style: GoogleFonts.outfit(color: const Color(0xFF7C5CFC), fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
       ),
@@ -613,14 +665,18 @@ class _PrivacySafetySettingsScreenState extends State<PrivacySafetySettingsScree
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF050510),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: CineTheme.textPrimary(context)),
         title: Text(
           AppLocalizations.of(context).privacySafety.toUpperCase(),
-          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+          style: GoogleFonts.outfit(
+            color: CineTheme.textPrimary(context),
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.2,
+          ),
         ),
         centerTitle: true,
       ),
@@ -704,14 +760,18 @@ class _AccountSecuritySettingsScreenState extends State<AccountSecuritySettingsS
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF050510),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: CineTheme.textPrimary(context)),
         title: Text(
           AppLocalizations.of(context).accountSecurity.toUpperCase(),
-          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+          style: GoogleFonts.outfit(
+            color: CineTheme.textPrimary(context),
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.2,
+          ),
         ),
         centerTitle: true,
       ),

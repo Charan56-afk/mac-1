@@ -12,7 +12,6 @@ class ShimmerLoader extends StatefulWidget {
 class _ShimmerLoaderState extends State<ShimmerLoader>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<Color?> _colorAnimation;
 
   @override
   void initState() {
@@ -21,11 +20,6 @@ class _ShimmerLoaderState extends State<ShimmerLoader>
       vsync: this,
       duration: const Duration(milliseconds: 1500),
     )..repeat(reverse: true);
-
-    _colorAnimation = ColorTween(
-      begin: const Color(0xFF12121A), // Dark card background
-      end: const Color(0xFF1E1E2E), // Lighter shimmer
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -37,22 +31,17 @@ class _ShimmerLoaderState extends State<ShimmerLoader>
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _colorAnimation,
+      animation: _controller,
       builder: (context, child) {
-        return ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) {
-            return LinearGradient(
-              colors: [
-                _colorAnimation.value ?? const Color(0xFF12121A),
-                _colorAnimation.value?.withValues(alpha: 0.8) ??
-                    const Color(0xFF1E1E2E),
-              ],
-            ).createShader(bounds);
-          },
-          child: widget.child,
-        );
+        final value = _controller.value;
+        final color = Color.lerp(
+          const Color(0xFF0D0B1E), // Deep violet dark
+          const Color(0xFF1A1040), // Lighter violet shimmer
+          value,
+        )!;
+        return Container(color: color, child: child);
       },
+      child: widget.child,
     );
   }
 }
@@ -113,7 +102,7 @@ class MovieCardSkeleton extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF12121A),
+          color: const Color(0xFF0D0B1E),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -154,7 +143,7 @@ class BuzzTileSkeleton extends StatelessWidget {
         width: 200,
         margin: const EdgeInsets.only(right: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFF12121A),
+          color: const Color(0xFF0D0B1E),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -189,7 +178,7 @@ class FeedCardSkeleton extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFF12121A),
+          color: const Color(0xFF0D0B1E),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
@@ -259,7 +248,7 @@ class HeroCarouselSkeleton extends StatelessWidget {
         width: double.infinity,
         margin: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF12121A),
+          color: const Color(0xFF0D0B1E),
           borderRadius: BorderRadius.circular(24),
         ),
         child: Padding(
@@ -288,4 +277,3 @@ class HeroCarouselSkeleton extends StatelessWidget {
     );
   }
 }
-

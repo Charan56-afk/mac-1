@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_application_1/utils.dart';
+import 'package:flutter_application_1/core/utils.dart';
 
 /// Global singleton that monitors network connectivity.
 ///

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../cinematic_details_screen.dart';
+import 'package:flutter_application_1/features/movies/cinematic_details_screen.dart';
 
 class TrendingCarousel extends StatefulWidget {
   final List showing;

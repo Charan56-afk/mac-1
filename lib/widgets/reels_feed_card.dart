@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:google_fonts/google_fonts.dart';
-import '../profile_screen.dart';
+import 'package:flutter_application_1/features/profile/profile_screen.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:async';
 import 'package:share_plus/share_plus.dart';
-import '../utils.dart';
-import 'feed_video_player.dart';
+import 'package:flutter_application_1/core/utils.dart';
+import 'package:flutter_application_1/widgets/feed_video_player.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter_application_1/constants.dart';
+import 'package:flutter_application_1/core/constants.dart';
 
 /// Reels-style vertical feed card.
 class ReelsFeedCard extends StatefulWidget {
@@ -89,19 +89,24 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
     _localCommentsList = List.from(widget.commentsList);
     _isLiked = widget.likedBy.contains(_localHandle);
     _isBookmarked = widget.bookmarkedBy.contains(_localHandle);
-    _isFollowing = widget.userHandle != _localHandle ? widget.initialIsFollowing : false;
+    _isFollowing = widget.userHandle != _localHandle
+        ? widget.initialIsFollowing
+        : false;
 
     _heartController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300) );
+      duration: const Duration(milliseconds: 300),
+    );
     _heartScale = Tween<double>(begin: 1.0, end: 1.4).animate(
-      CurvedAnimation(parent: _heartController, curve: Curves.elasticOut) );
+      CurvedAnimation(parent: _heartController, curve: Curves.elasticOut),
+    );
     _heartController.addStatusListener((status) {
       if (status == AnimationStatus.completed) _heartController.reverse();
     });
     _discController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 4) )..repeat();
+      duration: const Duration(seconds: 4),
+    )..repeat();
   }
 
   @override
@@ -119,10 +124,13 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
     if (_isLiked) _heartController.forward();
 
     try {
-      final response = await http.post(
-        Uri.parse('${AppConstants.reels}/${widget.postId}/like'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({'userHandle': _localHandle}) );
+      final response = await http
+          .post(
+            Uri.parse('${AppConstants.reels}/${widget.postId}/like'),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode({'userHandle': _localHandle}),
+          )
+          .timeout(const Duration(seconds: 6));
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         setState(() {
@@ -136,10 +144,12 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
       }
     } catch (e) {
       debugPrint('Like error: $e');
-      setState(() {
-        _likeCount -= _isLiked ? 1 : -1;
-        _isLiked = !_isLiked;
-      });
+      if (mounted) {
+        setState(() {
+          _likeCount -= _isLiked ? 1 : -1;
+          _isLiked = !_isLiked;
+        });
+      }
     }
   }
 
@@ -150,10 +160,13 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
     });
 
     try {
-      final response = await http.post(
-        Uri.parse('$baseUrl/api/users/${widget.userHandle}/follow'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({'userHandle': _localHandle}) );
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/users/${widget.userHandle}/follow'),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode({'userHandle': _localHandle}),
+          )
+          .timeout(const Duration(seconds: 6));
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (mounted) {
@@ -188,14 +201,18 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
           builder: (BuildContext context, StateSetter setModalState) {
             return Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom ),
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+              ),
               child: Container(
                 constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.8 ),
+                  maxHeight: MediaQuery.of(context).size.height * 0.8,
+                ),
                 decoration: BoxDecoration(
                   color: Theme.of(context).scaffoldBackgroundColor,
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(20) ) ),
+                    top: Radius.circular(20),
+                  ),
+                ),
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -205,28 +222,35 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                       height: 4,
                       decoration: BoxDecoration(
                         color: Theme.of(context).dividerColor,
-                        borderRadius: BorderRadius.circular(2) ) ),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     Text(
                       'Comments',
                       style: GoogleFonts.inter(
                         color: Theme.of(context).textTheme.titleLarge?.color,
                         fontSize: 16,
-                        fontWeight: FontWeight.bold ) ),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     Divider(color: Theme.of(context).dividerTheme.color),
                     Expanded(
                       child: _localCommentsList.isEmpty
                           ? Center(
                               child: Text(
                                 'No comments yet.',
-                                style: GoogleFonts.inter(color: Colors.grey) ) )
+                                style: GoogleFonts.inter(color: Colors.grey),
+                              ),
+                            )
                           : ListView.builder(
                               itemCount: _localCommentsList.length,
                               itemBuilder: (context, index) {
                                 final comment = _localCommentsList[index];
                                 return Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 8.0 ),
+                                    vertical: 8.0,
+                                  ),
                                   child: Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -236,7 +260,9 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                                         backgroundImage:
                                             CacheUtility.getAvatarProvider(
                                               comment['userAvatar'] ??
-                                                  widget.userAvatar ) ),
+                                                  widget.userAvatar,
+                                            ),
+                                      ),
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Column(
@@ -257,7 +283,9 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                                                           ?.color,
                                                       fontWeight:
                                                           FontWeight.bold,
-                                                      fontSize: 14 ) ),
+                                                      fontSize: 14,
+                                                    ),
+                                                  ),
                                                   TextSpan(
                                                     text:
                                                         '  ${comment['text'] ?? ''}',
@@ -266,11 +294,21 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                                                           .textTheme
                                                           .bodyMedium
                                                           ?.color,
-                                                      fontSize: 14 ) ),
-                                                ] ) ),
-                                          ] ) ),
-                                    ] ) );
-                              } ) ),
+                                                      fontSize: 14,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
                     Divider(color: Theme.of(context).dividerTheme.color),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -283,24 +321,33 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                                       Brightness.dark
                                   ? Colors.grey[800]
                                   : Colors.grey[100],
-                              borderRadius: BorderRadius.circular(20) ),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
                             child: TextField(
                               controller: controller,
                               maxLines: 4,
                               minLines: 1,
                               style: GoogleFonts.inter(
                                 color: Theme.of(
-                                  context ).textTheme.bodyLarge?.color,
-                                fontSize: 14 ),
+                                  context,
+                                ).textTheme.bodyLarge?.color,
+                                fontSize: 14,
+                              ),
                               decoration: InputDecoration(
                                 hintText: 'Add a comment...',
                                 hintStyle: GoogleFonts.inter(
                                   color: Colors.grey,
-                                  fontSize: 14 ),
+                                  fontSize: 14,
+                                ),
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 16,
-                                  vertical: 12 ),
-                                border: InputBorder.none ) ) ) ),
+                                  vertical: 12,
+                                ),
+                                border: InputBorder.none,
+                              ),
+                            ),
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         _isPostingComment
                             ? const Padding(
@@ -310,7 +357,10 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                                   height: 20,
                                   child: CircularProgressIndicator(
                                     color: Colors.blue,
-                                    strokeWidth: 2 ) ) )
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              )
                             : IconButton(
                                 onPressed: () async {
                                   if (controller.text.trim().isEmpty) return;
@@ -320,46 +370,58 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                                   try {
                                     final name =
                                         await CacheUtility.getProfileValue(
-                                          'name' );
+                                          'name',
+                                        );
                                     final handle =
                                         await CacheUtility.getProfileValue(
-                                          'handle' );
+                                          'handle',
+                                        );
                                     final avatar =
                                         await CacheUtility.getProfileValue(
-                                          'avatar' );
+                                          'avatar',
+                                        );
 
-                                    final response = await http.post(
-                                      Uri.parse(
-                                        '${AppConstants.reels}/${widget.postId}/comments' ),
-                                      headers: {
-                                        'Content-Type': 'application/json',
-                                      },
-                                      body: json.encode({
-                                        'userName':
-                                            (name != null && name.isNotEmpty)
-                                            ? name
-                                            : 'CineUser',
-                                        'userHandle':
-                                            (handle != null &&
-                                                handle.isNotEmpty)
-                                            ? handle
-                                            : '@cineuser',
-                                        'userAvatar':
-                                            (avatar != null &&
-                                                avatar.isNotEmpty)
-                                            ? avatar
-                                            : 'https://i.pravatar.cc/150?img=12',
-                                        'text': controller.text.trim(),
-                                      }) );
+                                    final response = await http
+                                        .post(
+                                          Uri.parse(
+                                            '${AppConstants.reels}/${widget.postId}/comments',
+                                          ),
+                                          headers: {
+                                            'Content-Type': 'application/json',
+                                          },
+                                          body: json.encode({
+                                            'userName':
+                                                (name != null &&
+                                                    name.isNotEmpty)
+                                                ? name
+                                                : 'CineUser',
+                                            'userHandle':
+                                                (handle != null &&
+                                                    handle.isNotEmpty)
+                                                ? handle
+                                                : '@cineuser',
+                                            'userAvatar':
+                                                (avatar != null &&
+                                                    avatar.isNotEmpty)
+                                                ? avatar
+                                                : 'https://i.pravatar.cc/150?img=12',
+                                            'text': controller.text.trim(),
+                                          }),
+                                        )
+                                        .timeout(const Duration(seconds: 6));
 
                                     if (response.statusCode == 200) {
                                       final updatedComments = json.decode(
-                                        response.body );
-                                      setState(() {
-                                        _localCommentsList = updatedComments;
-                                        _commentCount = updatedComments.length;
-                                        _isPostingComment = false;
-                                      });
+                                        response.body,
+                                      );
+                                      if (mounted) {
+                                        setState(() {
+                                          _localCommentsList = updatedComments;
+                                          _commentCount =
+                                              updatedComments.length;
+                                          _isPostingComment = false;
+                                        });
+                                      }
                                       setModalState(() {
                                         _localCommentsList = updatedComments;
                                         _isPostingComment = false;
@@ -372,17 +434,26 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                                     setModalState(() {
                                       _isPostingComment = false;
                                     });
-                                    setState(() {
-                                      _isPostingComment = false;
-                                    });
+                                    if (mounted) {
+                                      setState(() {
+                                        _isPostingComment = false;
+                                      });
+                                    }
                                   }
                                 },
                                 icon: const Icon(Icons.send),
-                                color: Colors.blue ),
-                      ] ),
-                  ] ) ) );
-          } );
-      } );
+                                color: Colors.blue,
+                              ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   String _formatCount(int count) {
@@ -410,63 +481,106 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
               child: FeedVideoPlayer(
                 videoUrl: widget.videoUrl!,
                 thumbnailUrl: widget.thumbnailUrl,
-                isReel: true ) )
+                isReel: true,
+              ),
+            )
           else if (widget.images.isNotEmpty)
             Positioned.fill(
               child: CachedNetworkImage(
                 imageUrl: widget.images.first,
-                fit: BoxFit.cover, 
+                fit: BoxFit.cover,
                 placeholder: (_, _) => Container(color: Colors.grey[900]),
-                errorWidget: (_, _, _) => Container(color: Colors.grey[900]) ) ),
+                errorWidget: (_, _, _) => Container(color: Colors.grey[900]),
+              ),
+            ),
 
           // ── 2. Top vignette ───────────────────────────────────────────────
           Positioned(
-            top: 0, left: 0, right: 0, height: 160,
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 160,
             child: Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.black.withValues(alpha: 0.55), Colors.transparent] ) ) ) ),
+                  colors: [
+                    Colors.black.withValues(alpha: 0.55),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
 
           // ── 3. Bottom scrim ───────────────────────────────────────────────
           Positioned(
-            bottom: 0, left: 0, right: 0, height: 320,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: 320,
             child: Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
                   end: Alignment.topCenter,
-                  colors: [Colors.black.withValues(alpha: 0.88), Colors.transparent] ) ) ) ),
+                  colors: [
+                    Colors.black.withValues(alpha: 0.88),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
 
           // ── 4. Top "REELS" bar ────────────────────────────────────────────
           Positioned(
-            top: 0, left: 0, right: 0,
+            top: 0,
+            left: 0,
+            right: 0,
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 child: Row(
                   children: [
                     GestureDetector(
                       onTap: () => Navigator.maybePop(context),
                       child: Container(
-                        width: 36, height: 36,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.black.withValues(alpha: 0.35) ),
-                        child: const Icon(Icons.arrow_back_ios_new_rounded,
-                            color: Colors.white, size: 17) ) ),
-                    const Spacer(),
-                    Text('REELS',
-                        style: GoogleFonts.outfit(
+                          color: Colors.black.withValues(alpha: 0.35),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
                           color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 3 )),
+                          size: 17,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'REELS',
+                      style: GoogleFonts.outfit(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 3,
+                      ),
+                    ),
                     const Spacer(),
                     const SizedBox(width: 36),
-                  ] ) ) ) ),
+                  ],
+                ),
+              ),
+            ),
+          ),
 
           // ── 5. Bottom-left: avatar + user info + caption + audio ──────────
           Positioned(
@@ -489,7 +603,10 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                           builder: (_) => ProfileScreen(
                             userHandle: widget.userHandle,
                             initialName: widget.userName,
-                            initialAvatar: widget.userAvatar ) ) ),
+                            initialAvatar: widget.userAvatar,
+                          ),
+                        ),
+                      ),
                       child: Container(
                         padding: const EdgeInsets.all(2.5),
                         decoration: BoxDecoration(
@@ -497,30 +614,49 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                           gradient: const LinearGradient(
                             colors: [Color(0xFF00F0FF), Color(0xFFFF0055)],
                             begin: Alignment.topLeft,
-                            end: Alignment.bottomRight ),
+                            end: Alignment.bottomRight,
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF00F0FF).withValues(alpha: 0.45),
-                              blurRadius: 14 ),
-                          ] ),
+                              color: const Color(
+                                0xFF00F0FF,
+                              ).withValues(alpha: 0.45),
+                              blurRadius: 14,
+                            ),
+                          ],
+                        ),
                         child: CircleAvatar(
                           radius: 22,
-                          backgroundImage: CacheUtility.getAvatarProvider(widget.userAvatar) ) ) ),
+                          backgroundImage: CacheUtility.getAvatarProvider(
+                            widget.userAvatar,
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     // Name + handle
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(widget.userName,
-                              style: GoogleFonts.outfit(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold)),
-                          Text('@${widget.userHandle}',
-                              style: GoogleFonts.outfit(
-                                  color: Colors.white54, fontSize: 12)),
-                        ] ) ),
+                          Text(
+                            widget.userName,
+                            style: GoogleFonts.outfit(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            '@${widget.userHandle}',
+                            style: GoogleFonts.outfit(
+                              color: Colors.white54,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     // Follow pill
                     if (widget.userHandle != _localHandle)
                       GestureDetector(
@@ -528,22 +664,32 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 250),
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 6),
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
                               color: _isFollowing
                                   ? Colors.white38
                                   : const Color(0xFF00F0FF),
-                              width: 1.4 ),
+                              width: 1.4,
+                            ),
                             color: _isFollowing
                                 ? Colors.white.withValues(alpha: 0.08)
-                                : const Color(0xFF00F0FF).withValues(alpha: 0.12) ),
+                                : const Color(
+                                    0xFF00F0FF,
+                                  ).withValues(alpha: 0.12),
+                          ),
                           child: _isLoadingFollow
                               ? const SizedBox(
-                                  width: 12, height: 12,
+                                  width: 12,
+                                  height: 12,
                                   child: CircularProgressIndicator(
-                                      color: Colors.white, strokeWidth: 2))
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
                               : Text(
                                   _isFollowing ? 'Following' : '+ Follow',
                                   style: GoogleFonts.outfit(
@@ -551,42 +697,57 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                                         ? Colors.white70
                                         : const Color(0xFF00F0FF),
                                     fontSize: 12,
-                                    fontWeight: FontWeight.bold ) ) ) ),
-                  ] ),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                        ),
+                      ),
+                  ],
+                ),
 
                 const SizedBox(height: 12),
 
                 // Caption with expand
                 if (widget.text != null && widget.text!.trim().isNotEmpty)
                   GestureDetector(
-                    onTap: () => setState(() => _captionExpanded = !_captionExpanded),
+                    onTap: () =>
+                        setState(() => _captionExpanded = !_captionExpanded),
                     child: RichText(
                       text: TextSpan(
                         children: [
                           TextSpan(
                             text: widget.text!,
                             style: GoogleFonts.outfit(
-                                color: Colors.white,
-                                fontSize: 14,
-                                height: 1.4) ),
+                              color: Colors.white,
+                              fontSize: 14,
+                              height: 1.4,
+                            ),
+                          ),
                           if (!_captionExpanded && widget.text!.length > 80)
                             TextSpan(
                               text: '  more',
                               style: GoogleFonts.outfit(
-                                  color: Colors.white54,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold) ),
-                        ] ),
+                                color: Colors.white54,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                        ],
+                      ),
                       maxLines: _captionExpanded ? null : 2,
                       overflow: _captionExpanded
                           ? TextOverflow.visible
-                          : TextOverflow.ellipsis ) ),
+                          : TextOverflow.ellipsis,
+                    ),
+                  ),
 
                 const SizedBox(height: 14),
 
                 // Spinning audio disc
                 _ReelAudioLabel(discController: _discController),
-              ] ) ),
+              ],
+            ),
+          ),
 
           // ── 6. Right action column ────────────────────────────────────────
           Positioned(
@@ -597,7 +758,8 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.28),
                 borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.08)) ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -608,20 +770,31 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                       icon: _isLiked ? Icons.favorite : Icons.favorite_border,
                       color: _isLiked ? const Color(0xFFFF2D55) : Colors.white,
                       glow: _isLiked ? const Color(0xFFFF2D55) : null,
-                      onTap: _onLike ) ),
-                  Text(_formatCount(_likeCount),
-                      style: GoogleFonts.outfit(
-                          color: Colors.white, fontSize: 11)),
+                      onTap: _onLike,
+                    ),
+                  ),
+                  Text(
+                    _formatCount(_likeCount),
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 11,
+                    ),
+                  ),
                   const SizedBox(height: 18),
 
                   // Comment
                   _ActionBtn(
                     icon: Icons.mode_comment_outlined,
                     color: Colors.white,
-                    onTap: _onComment ),
-                  Text(_formatCount(_commentCount),
-                      style: GoogleFonts.outfit(
-                          color: Colors.white, fontSize: 11)),
+                    onTap: _onComment,
+                  ),
+                  Text(
+                    _formatCount(_commentCount),
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 11,
+                    ),
+                  ),
                   const SizedBox(height: 18),
 
                   // Bookmark
@@ -633,10 +806,15 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                         ? const Color(0xFF00F0FF)
                         : Colors.white,
                     glow: _isBookmarked ? const Color(0xFF00F0FF) : null,
-                    onTap: () => setState(() => _isBookmarked = !_isBookmarked) ),
-                  Text('Save',
-                      style: GoogleFonts.outfit(
-                          color: Colors.white, fontSize: 11)),
+                    onTap: () => setState(() => _isBookmarked = !_isBookmarked),
+                  ),
+                  Text(
+                    'Save',
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 11,
+                    ),
+                  ),
                   const SizedBox(height: 18),
 
                   // Share
@@ -648,10 +826,15 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                       final txt =
                           'Check out this post by ${widget.userName} on CineSocial!\n\n${widget.text ?? ''}\n\n$baseUrl/post/${widget.postId}';
                       SharePlus.instance.share(ShareParams(text: txt));
-                    } ),
-                  Text('Share',
-                      style: GoogleFonts.outfit(
-                          color: Colors.white, fontSize: 11)),
+                    },
+                  ),
+                  Text(
+                    'Share',
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 11,
+                    ),
+                  ),
 
                   // Delete (own posts)
                   if (widget.userHandle == _localHandle) ...[
@@ -661,15 +844,24 @@ class _ReelsFeedCardState extends State<ReelsFeedCard>
                       color: Colors.white,
                       onTap: () {
                         if (widget.onDelete != null) widget.onDelete!();
-                      } ),
+                      },
+                    ),
                   ],
-                ] ) ) ),
+                ],
+              ),
+            ),
+          ),
 
           // ── 7. Bottom neon progress scrubber ──────────────────────────────
           const Positioned(
-            bottom: 0, left: 0, right: 0,
-            child: _ProgressScrubber() ),
-        ] ) );
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: _ProgressScrubber(),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -687,26 +879,41 @@ class _ReelAudioLabel extends StatelessWidget {
           animation: discController,
           builder: (_, child) => Transform.rotate(
             angle: discController.value * 2 * math.pi,
-            child: child ),
+            child: child,
+          ),
           child: Container(
-            width: 28, height: 28,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: const LinearGradient(
-                colors: [Color(0xFF00F0FF), Color(0xFF0040FF)] ),
+                colors: [Color(0xFF00F0FF), Color(0xFF0040FF)],
+              ),
               boxShadow: [
                 BoxShadow(
-                    color: const Color(0xFF00F0FF).withValues(alpha: 0.5),
-                    blurRadius: 8),
-              ] ),
-            child: const Icon(Icons.music_note_rounded,
-                color: Colors.white, size: 14) ) ),
+                  color: const Color(0xFF00F0FF).withValues(alpha: 0.5),
+                  blurRadius: 8,
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.music_note_rounded,
+              color: Colors.white,
+              size: 14,
+            ),
+          ),
+        ),
         const SizedBox(width: 8),
-        Text('Original Audio',
-            style: GoogleFonts.outfit(
-                color: Colors.white70, fontSize: 12,
-                fontWeight: FontWeight.w600)),
-      ] );
+        Text(
+          'Original Audio',
+          style: GoogleFonts.outfit(
+            color: Colors.white70,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -736,19 +943,27 @@ class _ActionBtn extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: glow != null
-          ? Stack(alignment: Alignment.center, children: [
-              Container(
-                width: 44, height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                        color: glow!.withValues(alpha: 0.35), blurRadius: 16)
-                  ] ) ),
-              iconW,
-            ])
-          : SizedBox(width: 44, height: 44,
-              child: Center(child: iconW)) );
+          ? Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: glow!.withValues(alpha: 0.35),
+                        blurRadius: 16,
+                      ),
+                    ],
+                  ),
+                ),
+                iconW,
+              ],
+            )
+          : SizedBox(width: 44, height: 44, child: Center(child: iconW)),
+    );
   }
 }
 
@@ -765,13 +980,15 @@ class _ProgressScrubber extends StatelessWidget {
       height: 2.5,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF00F0FF), Color(0xFFFF0055)] ),
+          colors: [Color(0xFF00F0FF), Color(0xFFFF0055)],
+        ),
         boxShadow: [
           BoxShadow(
-              color: const Color(0xFF00F0FF).withValues(alpha: 0.6),
-              blurRadius: 6),
-        ] ) );
+            color: const Color(0xFF00F0FF).withValues(alpha: 0.6),
+            blurRadius: 6,
+          ),
+        ],
+      ),
+    );
   }
 }
-
-

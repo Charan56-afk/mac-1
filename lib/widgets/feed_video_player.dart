@@ -10,7 +10,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 import 'package:youtube_player_iframe/youtube_player_iframe.dart' as ytiframe;
 import 'package:pointer_interceptor/pointer_interceptor.dart';
-import 'package:flutter_application_1/utils.dart';
+import 'package:flutter_application_1/core/utils.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Twitter/X-style auto-playing video player for the CineFeed.
@@ -27,6 +27,9 @@ class FeedVideoPlayer extends StatefulWidget {
   final String? thumbnailUrl;
   final bool autoPlay;
   final bool isReel;
+  final BoxFit fit;
+  final bool? startMuted;
+  final ValueNotifier<bool>? muteNotifier;
 
   const FeedVideoPlayer({
     super.key,
@@ -34,6 +37,9 @@ class FeedVideoPlayer extends StatefulWidget {
     this.thumbnailUrl,
     this.autoPlay = true,
     this.isReel = false,
+    this.fit = BoxFit.contain,
+    this.startMuted,
+    this.muteNotifier,
   });
 
   @override
@@ -80,17 +86,63 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
     }
   }
 
+  bool get _currentMutePreference =>
+      widget.startMuted ??
+      widget.muteNotifier?.value ??
+      (widget.isReel ? false : globalMuted.value);
+
+  void _onMuteNotifierChanged() {
+    if (_disposed || !mounted) return;
+    final targetMute = widget.muteNotifier?.value ?? true;
+    if (_isMuted == targetMute) return;
+    _setMuted(targetMute);
+  }
+
+  void _setMuted(bool newMuted) {
+    if (_disposed) return;
+    setState(() => _isMuted = newMuted);
+    if (_isYouTubeWeb && _ytController != null) {
+      if (newMuted) {
+        _ytController!.mute();
+      } else {
+        _ytController!.unMute();
+      }
+    } else if (_player != null) {
+      _player?.setVolume(newMuted ? 0 : 100);
+    } else if (_vpController != null) {
+      _vpController?.setVolume(newMuted ? 0.0 : 1.0);
+    }
+    if (!newMuted) {
+      globalMuted.value = false;
+    }
+    if (widget.muteNotifier != null && widget.muteNotifier!.value != newMuted) {
+      widget.muteNotifier!.value = newMuted;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    // Reels always start unmuted; regular feed cards respect global state
-    _isMuted = widget.isReel ? false : globalMuted.value;
+    _isMuted = _currentMutePreference;
     globalMuted.addListener(_onGlobalMuteChanged);
-    // Initialize player eagerly — no frame delay, so videos load ASAP
-    _initPlayer(playImmediately: false);
+    widget.muteNotifier?.addListener(_onMuteNotifierChanged);
+    _initPlayer(playImmediately: widget.autoPlay);
+  }
+
+  @override
+  void didUpdateWidget(FeedVideoPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.muteNotifier != widget.muteNotifier) {
+      oldWidget.muteNotifier?.removeListener(_onMuteNotifierChanged);
+      widget.muteNotifier?.addListener(_onMuteNotifierChanged);
+      if (widget.muteNotifier != null && _isMuted != widget.muteNotifier!.value) {
+        _setMuted(widget.muteNotifier!.value);
+      }
+    }
   }
 
   static String _resolveVideoUrl(String url) {
+    if (url.isEmpty) return url;
     if (url.contains('player.cloudinary.com/embed')) {
       final uri = Uri.tryParse(url);
       if (uri != null) {
@@ -101,12 +153,15 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
         }
       }
     }
-    return url;
+    return resolveUrl(url);
   }
 
-  Future<void> _initPlayer({bool playImmediately = true}) async {
+  Future<void> _initPlayer({bool? playImmediately}) async {
     if (_initialized || _disposed) return;
     _initialized = true;
+
+    final shouldPlay = playImmediately ?? widget.autoPlay;
+    final shouldMute = _currentMutePreference;
 
     String finalPlayUrl = '';
     try {
@@ -120,10 +175,10 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
 
         _ytController = ytiframe.YoutubePlayerController.fromVideoId(
           videoId: videoId,
-          autoPlay: playImmediately,
+          autoPlay: shouldPlay,
           params: ytiframe.YoutubePlayerParams(
             showControls: false,
-            mute: !widget.isReel,
+            mute: shouldMute,
             loop: true,
           ),
         );
@@ -133,7 +188,7 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
           final playing = event.playerState == ytiframe.PlayerState.playing;
           if (playing != _isPlaying) setState(() => _isPlaying = playing);
         });
-        if (mounted) setState(() => _isMuted = !widget.isReel);
+        if (mounted) setState(() => _isMuted = shouldMute);
         return;
       }
 
@@ -174,23 +229,20 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
         if (mounted && !_disposed) setState(() => _initFailed = true);
       });
 
-      // Use globalMuted so new players respect the user's last mute preference
-      final shouldMute = widget.isReel ? false : globalMuted.value;
       await _player!.setVolume(shouldMute ? 0 : 100);
       if (mounted) setState(() => _isMuted = shouldMute);
       await _player!.setPlaylistMode(mk.PlaylistMode.loop);
-      await _player!.open(mk.Media(finalPlayUrl), play: playImmediately);
+      await _player!.open(mk.Media(finalPlayUrl), play: shouldPlay);
 
       if (mounted) setState(() => _initFailed = false);
     } catch (e) {
       debugPrint('FeedVideoPlayer MediaKit initialization failed: $e, falling back to standard video_player');
       try {
-        final shouldMute = widget.isReel ? false : globalMuted.value;
         _vpController = vp.VideoPlayerController.networkUrl(Uri.parse(finalPlayUrl));
         await _vpController!.initialize();
         await _vpController!.setLooping(true);
         await _vpController!.setVolume(shouldMute ? 0.0 : 1.0);
-        if (playImmediately) {
+        if (shouldPlay) {
           await _vpController!.play();
         }
         _vpController!.addListener(() {
@@ -217,6 +269,7 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
   @override
   void dispose() {
     _disposed = true;
+    widget.muteNotifier?.removeListener(_onMuteNotifierChanged);
     globalMuted.removeListener(_onGlobalMuteChanged);
     _hideControlsTimer?.cancel();
     _playingSub?.cancel();
@@ -277,21 +330,7 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
   }
 
   void _toggleMute() {
-    if (_disposed) return;
-    final newMuted = !_isMuted;
-    setState(() => _isMuted = newMuted);
-    if (_isYouTubeWeb && _ytController != null) {
-      if (newMuted) { _ytController!.mute(); } else { _ytController!.unMute(); }
-    } else if (_player != null) {
-      _player?.setVolume(newMuted ? 0 : 100);
-    } else if (_vpController != null) {
-      _vpController?.setVolume(newMuted ? 0.0 : 1.0);
-    }
-    // Only broadcast globally when UNMUTING (turning sound ON).
-    // Muting a single video is a local action and doesn't silence others.
-    if (!newMuted) {
-      globalMuted.value = false;
-    }
+    _setMuted(!_isMuted);
     _flashControls();
   }
 
@@ -320,11 +359,16 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.isReel) {
+    if (widget.isReel || widget.fit == BoxFit.cover) {
       return VisibilityDetector(
         key: _visibilityKey,
         onVisibilityChanged: _onVisibilityChanged,
-        child: Container(width: double.infinity, height: double.infinity, color: Colors.black, child: _buildContent()),
+        child: Container(
+          width: double.infinity,
+          height: double.infinity,
+          color: Colors.black,
+          child: _buildContent(),
+        ),
       );
     }
 
@@ -365,7 +409,7 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
             Container(
               color: const Color(0xFF111111),
               child: widget.thumbnailUrl != null && widget.thumbnailUrl!.isNotEmpty
-                  ? CachedNetworkImage(imageUrl: widget.thumbnailUrl!, fit: BoxFit.cover, width: double.infinity, height: double.infinity, errorWidget: (c, u, e) => const Center(child: Icon(Icons.movie_outlined, color: Colors.white12, size: 48)))
+                  ? CachedNetworkImage(imageUrl: resolveUrl(widget.thumbnailUrl), fit: BoxFit.cover, width: double.infinity, height: double.infinity, errorWidget: (c, u, e) => const Center(child: Icon(Icons.movie_outlined, color: Colors.white12, size: 48)))
                   : const Center(child: Icon(Icons.movie_outlined, color: Colors.white12, size: 48)),
             ),
             if (_initialized && !_initFailed) const CircularProgressIndicator(color: Color(0xFF00F0FF), strokeWidth: 2)
@@ -383,14 +427,25 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
           if (_isYouTubeWeb && _ytController != null)
             Stack(fit: StackFit.expand, children: [ytiframe.YoutubePlayer(controller: _ytController!), Positioned.fill(child: PointerInterceptor(child: const ColoredBox(color: Colors.transparent)))])
           else if (_mkController != null)
-            Video(controller: _mkController!, controls: null, fit: BoxFit.contain)
+            Video(controller: _mkController!, controls: null, fit: widget.fit)
           else if (_vpController != null && _vpController!.value.isInitialized)
-            Center(
-              child: AspectRatio(
-                aspectRatio: _vpController!.value.aspectRatio,
-                child: vp.VideoPlayer(_vpController!),
-              ),
-            ),
+            widget.fit == BoxFit.cover
+                ? SizedBox.expand(
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: _vpController!.value.size.width,
+                        height: _vpController!.value.size.height,
+                        child: vp.VideoPlayer(_vpController!),
+                      ),
+                    ),
+                  )
+                : Center(
+                    child: AspectRatio(
+                      aspectRatio: _vpController!.value.aspectRatio,
+                      child: vp.VideoPlayer(_vpController!),
+                    ),
+                  ),
 
         // 2. Gesture Seek Zones (Overlaid on video)
         Row(

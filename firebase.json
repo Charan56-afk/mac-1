@@ -1,0 +1,33 @@
+{
+    "flutter":  {
+                    "platforms":  {
+                                      "android":  {
+                                                      "default":  {
+                                                                      "projectId":  "cinesocial-117c2",
+                                                                      "appId":  "1:428589343746:android:e4b675093de7e5dfd1331b",
+                                                                      "fileOutput":  "android/app/google-services.json"
+                                                                  }
+                                                  },
+                                      "dart":  {
+                                                   "lib/firebase_options.dart":  {
+                                                                                     "projectId":  "cinesocial-117c2",
+                                                                                     "configurations":  {
+                                                                                                            "android":  "1:428589343746:android:e4b675093de7e5dfd1331b",
+                                                                                                            "ios":  "1:428589343746:ios:d1765d8c50920f3ad1331b",
+                                                                                                            "macos":  "1:428589343746:ios:d1765d8c50920f3ad1331b",
+                                                                                                            "web":  "1:428589343746:web:0c26b53d05a5c13fd1331b",
+                                                                                                            "windows":  "1:428589343746:web:0b6cc1938d77d681d1331b"
+                                                                                                        }
+                                                                                 }
+                                               }
+                                  }
+                },
+    "hosting":  {
+                    "public":  "public_3d",
+                    "ignore":  [
+                                   "firebase.json",
+                                   "**/.*",
+                                   "**/node_modules/**"
+                               ]
+                }
+}

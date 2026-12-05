@@ -581,25 +581,25 @@ abstract class AppLocalizations {
   /// Morning greeting in hero section
   ///
   /// In en, this message translates to:
-  /// **'Good Morning, Cine Fan'**
+  /// **'Good Morning'**
   String get greetingMorning;
 
   /// Afternoon greeting in hero section
   ///
   /// In en, this message translates to:
-  /// **'Good Afternoon, Cine Fan'**
+  /// **'Good Afternoon'**
   String get greetingAfternoon;
 
   /// Evening greeting in hero section
   ///
   /// In en, this message translates to:
-  /// **'Good Evening, Cine Fan'**
+  /// **'Good Evening'**
   String get greetingEvening;
 
   /// Night greeting in hero section
   ///
   /// In en, this message translates to:
-  /// **'Good Night, Cine Fan'**
+  /// **'Good Night'**
   String get greetingNight;
 
   /// Live badge label

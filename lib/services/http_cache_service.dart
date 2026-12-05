@@ -26,16 +26,24 @@ class HttpCacheService {
           }
         }
       }
-      debugPrint('⚡ [HttpCacheService] Preloaded $loadedCount API responses from local persistence.');
+      debugPrint(
+        '⚡ [HttpCacheService] Preloaded $loadedCount API responses from local persistence.',
+      );
     } catch (e) {
-      debugPrint('❌ [HttpCacheService] Failed to initialize persistent cache: $e');
+      debugPrint(
+        '❌ [HttpCacheService] Failed to initialize persistent cache: $e',
+      );
     }
   }
 
   /// Get resource from cache instantly, then refresh cache in the background (Stale-While-Revalidate)
-  static Future<http.Response> get(Uri uri, {Map<String, String>? headers, bool forceRefresh = false}) async {
+  static Future<http.Response> get(
+    Uri uri, {
+    Map<String, String>? headers,
+    bool forceRefresh = false,
+  }) async {
     final url = uri.toString();
-    
+
     // Check memory cache
     final cachedData = _memoryCache[url];
 
@@ -44,10 +52,14 @@ class HttpCacheService {
       _backgroundRevalidate(uri, headers);
 
       // Return memory cache immediately - 0ms latency, zero lag!
-      return http.Response(cachedData, 200, headers: {
-        'content-type': 'application/json; charset=utf-8',
-        'x-cache': 'HIT',
-      });
+      return http.Response(
+        cachedData,
+        200,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'x-cache': 'HIT',
+        },
+      );
     }
 
     // Direct network call if no cache exists or refresh is explicitly requested
@@ -60,11 +72,17 @@ class HttpCacheService {
     } catch (e) {
       // If network fails (offline or poor connection), try fallback to cache
       if (cachedData != null) {
-        debugPrint('🔌 [HttpCacheService] Network failed. Using offline cached fallback for $url');
-        return http.Response(cachedData, 200, headers: {
-          'content-type': 'application/json; charset=utf-8',
-          'x-cache': 'OFFLINE_FALLBACK',
-        });
+        debugPrint(
+          '🔌 [HttpCacheService] Network failed. Using offline cached fallback for $url',
+        );
+        return http.Response(
+          cachedData,
+          200,
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'x-cache': 'OFFLINE_FALLBACK',
+          },
+        );
       }
       rethrow;
     }
@@ -79,11 +97,15 @@ class HttpCacheService {
           final url = uri.toString();
           if (_memoryCache[url] != response.body) {
             await _saveToCache(url, response.body);
-            debugPrint('🔄 [HttpCacheService] Cache updated silently in background for $url');
+            debugPrint(
+              '🔄 [HttpCacheService] Cache updated silently in background for $url',
+            );
           }
         }
       } catch (e) {
-        debugPrint('⚠️ [HttpCacheService] Silent cache revalidation failed for ${uri.toString()}: $e');
+        debugPrint(
+          '⚠️ [HttpCacheService] Silent cache revalidation failed for ${uri.toString()}: $e',
+        );
       }
     });
   }

@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "428589343746",
+    "project_id": "cinesocial-117c2",
+    "storage_bucket": "cinesocial-117c2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:428589343746:android:e4b675093de7e5dfd1331b",
+        "android_client_info": {
+          "package_name": "com.cinesocial.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "428589343746-dmgn7ljgn2b0ldu54i9puc88a4o40cbm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cinesocial.app",
+            "certificate_hash": "ad137fb4aed6a2fa4e21ee9d9bcbda5e8fa46107"
+          }
+        },
+        {
+          "client_id": "428589343746-ojpl133se9j62hrl13giakpiar8le66e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCSoYKGsRmAxVPxPebSy0zlARxwmIwtPJs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "428589343746-ojpl133se9j62hrl13giakpiar8le66e.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "428589343746-h28o71r5as5a9ldjv948c9hfanrtp4or.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.flutterApplication1"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
